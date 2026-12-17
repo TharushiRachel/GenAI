@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Soft Prompting — Interactive Explainer</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff; --bg2: #f5f4f0; --bg3: #eeecea;
+    --text: #1a1a18; --text2: #5f5e5a; --text3: #888780;
+    --border: rgba(0,0,0,0.12); --border2: rgba(0,0,0,0.22);
+    --teal-50: #E1F5EE; --teal-100: #9FE1CB; --teal-200: #5DCAA5;
+    --teal-600: #0F6E56; --teal-800: #085041;
+    --purple-50: #EEEDFE; --purple-200: #AFA9EC; --purple-600: #534AB7; --purple-800: #3C3489;
+    --amber-50: #FAEEDA; --amber-200: #EF9F27; --amber-600: #854F0B; --amber-800: #633806;
+    --gray-50: #F1EFE8; --gray-200: #B4B2A9; --gray-600: #5F5E5A; --gray-800: #444441;
+    --red-50: #FCEBEB; --red-600: #A32D2D; --red-800: #791F1F;
+    --green-100: #9FE1CB;
+    --radius: 10px; --radius-lg: 14px;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1a; --bg2: #252522; --bg3: #2e2e2b;
+      --text: #e8e6df; --text2: #a8a69f; --text3: #6e6c67;
+      --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.18);
+    }
+  }
+
+  body {
+    font-family: var(--font); background: var(--bg); color: var(--text);
+    min-height: 100vh; padding: 2.5rem 2rem 4rem; max-width: 900px; margin: 0 auto;
+  }
+
+  header { margin-bottom: 2.5rem; }
+  h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; margin-bottom: 8px; }
+  .subtitle { font-size: 15px; color: var(--text2); line-height: 1.65; max-width: 660px; }
+  .subtitle em { color: var(--teal-600); font-style: normal; font-weight: 500; }
+
+  .section { margin-bottom: 3rem; }
+  .section-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--text3); margin-bottom: 1.1rem; padding-bottom: 0.5rem;
+    border-bottom: 0.5px solid var(--border);
+  }
+
+  /* Compare cards */
+  .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 560px) { .compare-grid { grid-template-columns: 1fr; } }
+
+  .compare-card {
+    background: var(--bg2); border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg); padding: 1.25rem;
+  }
+  .compare-card h3 { font-size: 14px; font-weight: 700; margin-bottom: 12px; }
+  .compare-card.hard h3 { color: var(--purple-800); }
+  .compare-card.soft h3 { color: var(--teal-600); }
+
+  .token-row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .token {
+    display: inline-flex; flex-direction: column; align-items: center;
+    border-radius: 7px; padding: 5px 9px; font-size: 10.5px; font-weight: 600;
+    border: 1px solid transparent; min-width: 44px; line-height: 1.3;
+  }
+  .token .sub { font-size: 8.5px; font-weight: 400; opacity: 0.65; margin-top: 1px; }
+  .token.hard-tok { background: var(--purple-50); border-color: var(--purple-200); color: var(--purple-800); }
+  .token.input-tok { background: var(--gray-50); border-color: var(--gray-200); color: var(--gray-800); }
+  .token.soft-tok { background: var(--teal-50); border-color: var(--teal-200); color: var(--teal-800); }
+  .sep { font-size: 13px; color: var(--text3); }
+  .frozen-label {
+    display: inline-flex; align-items: center; gap: 5px;
+    border: 1px dashed var(--border2); border-radius: 7px;
+    padding: 4px 9px; font-size: 10.5px; color: var(--text2); background: var(--bg3);
+  }
+  .pill {
+    display: inline-block; font-size: 10px; padding: 2px 9px;
+    border-radius: 999px; font-weight: 600; margin-bottom: 8px;
+  }
+  .pill-learn { background: var(--green-100); color: #04342C; }
+  .pill-fixed { background: var(--gray-200); color: var(--gray-800); }
+  .card-note {
+    font-size: 12px; color: var(--text2); line-height: 1.6;
+    border-top: 0.5px solid var(--border); padding-top: 10px; margin-top: 8px;
+  }
+
+  /* Architecture */
+  .arch-wrap {
+    background: var(--bg2); border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg); padding: 1.25rem;
+  }
+  .ctrl-row { display: flex; align-items: center; gap: 12px; margin-bottom: 1.25rem; font-size: 13px; color: var(--text2); }
+  .ctrl-row input[type=range] { flex: 1; accent-color: var(--teal-600); cursor: pointer; }
+  .ctrl-val { font-weight: 700; color: var(--text); min-width: 20px; }
+  #arch-svg { width: 100%; display: block; }
+  .arch-note {
+    margin-top: 12px; font-size: 13px; color: var(--text2); line-height: 1.65;
+    background: var(--bg3); border-radius: var(--radius); padding: 10px 14px;
+  }
+  .arch-note strong { color: var(--text); }
+
+  /* Training */
+  .step-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1rem; }
+  .step-btn {
+    font-size: 12px; padding: 6px 14px; border: 0.5px solid var(--border2);
+    border-radius: 999px; background: var(--bg2); color: var(--text2);
+    cursor: pointer; font-family: var(--font); transition: all 0.15s;
+  }
+  .step-btn:hover { background: var(--bg3); color: var(--text); }
+  .step-btn.active { background: var(--teal-50); color: var(--teal-800); border-color: var(--teal-200); font-weight: 600; }
+
+  #train-svg { width: 100%; display: block; }
+
+  .info-panel {
+    background: var(--bg2); border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg); padding: 1rem 1.25rem;
+    margin-top: 0.75rem; min-height: 76px;
+  }
+  .info-panel .phase-lbl { font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 5px; }
+  .info-panel p { font-size: 14px; color: var(--text); line-height: 1.65; }
+
+  /* Legend */
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: var(--text2); margin-bottom: 0.9rem; }
+  .ldot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; vertical-align: middle; margin-right: 3px; }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left; font-weight: 700; font-size: 10px; text-transform: uppercase;
+    letter-spacing: 0.07em; color: var(--text3); padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 10px 12px; border-bottom: 0.5px solid var(--border);
+    color: var(--text2); vertical-align: top; line-height: 1.55;
+  }
+  td:first-child { color: var(--text); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  tr.highlight td { background: var(--teal-50); }
+  tr.highlight td:first-child { color: var(--teal-800); }
+
+  @keyframes flow-fwd  { from { stroke-dashoffset:  20 } to { stroke-dashoffset: 0 } }
+  @keyframes flow-back { from { stroke-dashoffset: -20 } to { stroke-dashoffset: 0 } }
+  @keyframes pulse     { 0%,100%{opacity:0.5} 50%{opacity:1} }
+  .anim-fwd  { stroke-dasharray: 6 4; animation: flow-fwd  0.8s linear infinite; }
+  .anim-back { stroke-dasharray: 6 4; animation: flow-back 0.8s linear infinite; }
+  .anim-pulse{ animation: pulse 1.4s ease-in-out infinite; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Soft Prompting</h1>
+  <p class="subtitle">
+    Instead of writing text instructions (a <em>hard prompt</em>), soft prompting prepends a small set of
+    <em>learnable continuous vectors</em> — called soft tokens — directly into the model's embedding space.
+    The LLM's billions of weights stay completely frozen. Only these tiny vectors are updated by gradient descent.
+  </p>
+</header>
+
+<!-- SECTION 1: Hard vs Soft -->
+<div class="section">
+  <div class="section-title">Hard prompt vs soft prompt — what goes into the model</div>
+  <div class="compare-grid">
+
+    <div class="compare-card hard">
+      <h3>Hard prompt (discrete)</h3>
+      <div class="token-row">
+        <span class="token hard-tok">"Classify:"</span>
+        <span class="token hard-tok">"Answer"</span>
+        <span class="token hard-tok">"with"</span>
+        <span class="sep">|</span>
+        <span class="token input-tok">"The"</span>
+        <span class="token input-tok">"movie"</span>
+        <span class="token input-tok">"was…"</span>
+        <span class="sep">→</span>
+        <span class="frozen-label">🔒 LLM</span>
+      </div>
+      <div><span class="pill pill-fixed">Fixed vocabulary words</span></div>
+      <p class="card-note">Written by a human. Constrained to real words in the vocabulary. No gradient signal guides the choice — must be tuned by hand through trial and error. Even expert prompt engineers can miss the optimal phrasing.</p>
+    </div>
+
+    <div class="compare-card soft">
+      <h3>Soft prompt (continuous)</h3>
+      <div class="token-row">
+        <span class="token soft-tok">v₁<span class="sub">[0.31…]</span></span>
+        <span class="token soft-tok">v₂<span class="sub">[−0.7…]</span></span>
+        <span class="token soft-tok">v₃<span class="sub">[0.08…]</span></span>
+        <span class="sep">|</span>
+        <span class="token input-tok">"The"</span>
+        <span class="token input-tok">"movie"</span>
+        <span class="token input-tok">"was…"</span>
+        <span class="sep">→</span>
+        <span class="frozen-label">🔒 LLM</span>
+      </div>
+      <div><span class="pill pill-learn">Learned by gradient descent</span></div>
+      <p class="card-note">Not real words — dense floating-point vectors in embedding space. Unconstrained by vocabulary. Directly optimised for task performance. No human guesswork. The model sees them identically to real token embeddings.</p>
+    </div>
+
+  </div>
+</div>
+
+<!-- SECTION 2: Architecture -->
+<div class="section">
+  <div class="section-title">Architecture — how many soft tokens?</div>
+  <div class="arch-wrap">
+    <div class="ctrl-row">
+      <label for="k-slider">Soft tokens (k):</label>
+      <input type="range" id="k-slider" min="1" max="8" step="1" value="3" oninput="updateArch(+this.value)">
+      <span class="ctrl-val" id="k-val">3</span>
+    </div>
+    <div class="legend">
+      <span><span class="ldot" style="background:#5DCAA5"></span>Soft token (trainable)</span>
+      <span><span class="ldot" style="background:#B4B2A9"></span>Real input token (fixed)</span>
+      <span><span class="ldot" style="background:#D3D1C7;border:1px solid #B4B2A9"></span>Frozen LLM</span>
+      <span><span class="ldot" style="background:#EF9F27"></span>Output</span>
+    </div>
+    <svg id="arch-svg" viewBox="0 0 820 180"></svg>
+    <div class="arch-note" id="arch-note">Loading…</div>
+  </div>
+</div>
+
+<!-- SECTION 3: Training Loop -->
+<div class="section">
+  <div class="section-title">Training loop — only the soft token vectors are updated</div>
+  <div class="legend">
+    <span><span class="ldot" style="background:#5DCAA5"></span>Soft tokens (trainable)</span>
+    <span><span class="ldot" style="background:#B4B2A9"></span>Input tokens (fixed)</span>
+    <span><span class="ldot" style="background:#D3D1C7"></span>Frozen LLM</span>
+    <span><span class="ldot" style="background:#EF9F27"></span>Gradient ∂L/∂v</span>
+    <span><span class="ldot" style="background:#F09595"></span>Loss</span>
+  </div>
+  <div class="step-buttons">
+    <button class="step-btn" onclick="trainStep(0)" id="tbtn-0">① Forward pass</button>
+    <button class="step-btn" onclick="trainStep(1)" id="tbtn-1">② Compute loss</button>
+    <button class="step-btn" onclick="trainStep(2)" id="tbtn-2">③ Backprop</button>
+    <button class="step-btn" onclick="trainStep(3)" id="tbtn-3">④ Update soft tokens</button>
+  </div>
+
+  <svg id="train-svg" viewBox="0 0 820 290">
+    <defs>
+      <marker id="tarr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+        <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+
+    <!-- Soft tokens -->
+    <rect id="ts1" x="30" y="118" width="56" height="42" rx="8" fill="#E1F5EE" stroke="#1D9E75" stroke-width="1.5"/>
+    <text x="58" y="134" text-anchor="middle" font-size="13" font-weight="700" fill="#085041" font-family="system-ui,sans-serif">v₁</text>
+    <text x="58" y="149" text-anchor="middle" font-size="9" fill="#0F6E56" font-family="system-ui,sans-serif">soft</text>
+
+    <rect id="ts2" x="94" y="118" width="56" height="42" rx="8" fill="#E1F5EE" stroke="#1D9E75" stroke-width="1.5"/>
+    <text x="122" y="134" text-anchor="middle" font-size="13" font-weight="700" fill="#085041" font-family="system-ui,sans-serif">v₂</text>
+    <text x="122" y="149" text-anchor="middle" font-size="9" fill="#0F6E56" font-family="system-ui,sans-serif">soft</text>
+
+    <rect id="ts3" x="158" y="118" width="56" height="42" rx="8" fill="#E1F5EE" stroke="#1D9E75" stroke-width="1.5"/>
+    <text x="186" y="134" text-anchor="middle" font-size="13" font-weight="700" fill="#085041" font-family="system-ui,sans-serif">v₃</text>
+    <text x="186" y="149" text-anchor="middle" font-size="9" fill="#0F6E56" font-family="system-ui,sans-serif">soft</text>
+
+    <!-- Input tokens -->
+    <rect x="228" y="118" width="54" height="42" rx="6" fill="#F1EFE8" stroke="#B4B2A9" stroke-width="1"/>
+    <text x="255" y="143" text-anchor="middle" font-size="11" fill="#444441" font-family="system-ui,sans-serif">"The"</text>
+    <rect x="290" y="118" width="64" height="42" rx="6" fill="#F1EFE8" stroke="#B4B2A9" stroke-width="1"/>
+    <text x="322" y="143" text-anchor="middle" font-size="11" fill="#444441" font-family="system-ui,sans-serif">"movie"</text>
+    <rect x="362" y="118" width="54" height="42" rx="6" fill="#F1EFE8" stroke="#B4B2A9" stroke-width="1"/>
+    <text x="389" y="143" text-anchor="middle" font-size="11" fill="#444441" font-family="system-ui,sans-serif">"was…"</text>
+
+    <!-- Forward arrow -->
+    <line id="fwd-arrow" x1="420" y1="139" x2="448" y2="139" stroke="#888780" stroke-width="2" opacity="0.3" marker-end="url(#tarr)"/>
+
+    <!-- Frozen LLM -->
+    <rect x="452" y="96" width="136" height="86" rx="12" fill="#F1EFE8" stroke="#B4B2A9" stroke-width="1" stroke-dasharray="5 3"/>
+    <text x="520" y="128" text-anchor="middle" font-size="14" font-weight="700" fill="#444441" font-family="system-ui,sans-serif">Frozen LLM</text>
+    <text x="520" y="147" text-anchor="middle" font-size="11" fill="#5F5E5A" font-family="system-ui,sans-serif">weights fixed 🔒</text>
+    <text x="520" y="165" text-anchor="middle" font-size="10" fill="#888780" font-family="system-ui,sans-serif">7B+ parameters</text>
+
+    <!-- Output arrow -->
+    <line id="out-arrow" x1="588" y1="139" x2="618" y2="139" stroke="#888780" stroke-width="2" opacity="0.3" marker-end="url(#tarr)"/>
+
+    <!-- Output -->
+    <rect x="622" y="108" width="108" height="62" rx="10" fill="#FAEEDA" stroke="#BA7517" stroke-width="1"/>
+    <text x="676" y="132" text-anchor="middle" font-size="13" font-weight="700" fill="#633806" font-family="system-ui,sans-serif">Output</text>
+    <text x="676" y="150" text-anchor="middle" font-size="11" fill="#854F0B" font-family="system-ui,sans-serif">P(y | x)</text>
+
+    <!-- Loss arrow down -->
+    <line id="loss-arrow-down" x1="676" y1="170" x2="676" y2="202" stroke="#E24B4A" stroke-width="1.5" opacity="0.15" marker-end="url(#tarr)"/>
+
+    <!-- Loss box -->
+    <rect id="loss-box" x="622" y="206" width="108" height="52" rx="10" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1" opacity="0.15"/>
+    <text id="loss-lbl" x="676" y="228" text-anchor="middle" font-size="13" font-weight="700" fill="#791F1F" font-family="system-ui,sans-serif" opacity="0.15">Loss L</text>
+    <text id="loss-sub" x="676" y="247" text-anchor="middle" font-size="10" fill="#A32D2D" font-family="system-ui,sans-serif" opacity="0.15">L(ŷ, y*)</text>
+
+    <!-- Backprop gradient curve -->
+    <path id="grad-path" d="M622 232 Q 420 285 216 168" fill="none" stroke="#EF9F27" stroke-width="3" opacity="0" marker-end="url(#tarr)"/>
+    <text id="grad-lbl" x="416" y="280" text-anchor="middle" font-size="11" font-weight="600" fill="#633806" font-family="system-ui,sans-serif" opacity="0">∂L/∂v — gradient flows to soft tokens</text>
+
+    <!-- Update glow -->
+    <rect id="update-glow" x="26" y="114" width="192" height="50" rx="10" fill="#1D9E75" opacity="0"/>
+
+    <!-- Step heading (dynamic) -->
+    <text id="train-title" x="410" y="50" text-anchor="middle" font-size="16" font-weight="700" fill="#1a1a18" font-family="system-ui,sans-serif">Click a step to animate</text>
+    <text id="train-sub" x="410" y="72" text-anchor="middle" font-size="12" fill="#5f5e5a" font-family="system-ui,sans-serif">Soft token vectors receive all gradients — the LLM is never modified</text>
+  </svg>
+
+  <div class="info-panel" id="train-panel">
+    <div class="phase-lbl">Overview</div>
+    <p>Soft prompting is a form of <strong>parameter-efficient fine-tuning (PEFT)</strong>. The LLM stays completely frozen — its billions of weights are never modified. Only the small soft token vectors <strong>v₁…vₖ</strong> are updated by backpropagation, making this orders of magnitude cheaper than full fine-tuning while still adapting the model to new tasks.</p>
+  </div>
+</div>
+
+<!-- SECTION 4: Comparison Table -->
+<div class="section">
+  <div class="section-title">Soft prompting vs other adaptation methods</div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Method</th>
+          <th>Trainable params</th>
+          <th>LLM weights</th>
+          <th>Key trade-off</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Hard prompting</td>
+          <td>0 (no training)</td>
+          <td>Frozen</td>
+          <td>Zero compute cost, but relies on human intuition — no gradient guidance</td>
+        </tr>
+        <tr class="highlight">
+          <td>Soft prompting ← you are here</td>
+          <td>k × d ≈ 0.001%</td>
+          <td>Frozen</td>
+          <td>Tiny footprint; one frozen model, many swappable soft prompts; less expressive than LoRA</td>
+        </tr>
+        <tr>
+          <td>LoRA / adapters</td>
+          <td>~0.1–1%</td>
+          <td>Frozen</td>
+          <td>More expressive than soft prompts; still parameter-efficient; merged at inference time</td>
+        </tr>
+        <tr>
+          <td>Full fine-tuning</td>
+          <td>100%</td>
+          <td>Updated</td>
+          <td>Maximum expressiveness; requires storing and loading a full model copy per task</td>
+        </tr>
+        <tr>
+          <td>In-context learning</td>
+          <td>0</td>
+          <td>Frozen</td>
+          <td>No training at all — uses few-shot examples in context; limited by context length</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+
+function mkEl(tag, attrs) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+}
+
+function mkTxt(x, y, content, { anchor='middle', size='11', weight='400', fill='#444441', opacity } = {}) {
+  const t = document.createElementNS(NS, 'text');
+  Object.assign(t, {});
+  t.setAttribute('x', x); t.setAttribute('y', y);
+  t.setAttribute('text-anchor', anchor);
+  t.setAttribute('font-size', size);
+  t.setAttribute('font-weight', weight);
+  t.setAttribute('fill', fill);
+  t.setAttribute('font-family', 'system-ui, sans-serif');
+  if (opacity !== undefined) t.setAttribute('opacity', opacity);
+  t.textContent = content;
+  return t;
+}
+
+function addArrowMarker(svg) {
+  const defs = document.createElementNS(NS, 'defs');
+  const mk = document.createElementNS(NS, 'marker');
+  mk.setAttribute('id', 'aarr'); mk.setAttribute('viewBox', '0 0 10 10');
+  mk.setAttribute('refX', '8'); mk.setAttribute('refY', '5');
+  mk.setAttribute('markerWidth', '5'); mk.setAttribute('markerHeight', '5');
+  mk.setAttribute('orient', 'auto-start-reverse');
+  const p = document.createElementNS(NS, 'path');
+  p.setAttribute('d', 'M2 1L8 5L2 9'); p.setAttribute('fill', 'none');
+  p.setAttribute('stroke', 'context-stroke'); p.setAttribute('stroke-width', '1.5');
+  p.setAttribute('stroke-linecap', 'round');
+  mk.appendChild(p); defs.appendChild(mk); svg.appendChild(defs);
+}
+
+function updateArch(k) {
+  document.getElementById('k-val').textContent = k;
+  const svg = document.getElementById('arch-svg');
+  svg.innerHTML = '';
+  addArrowMarker(svg);
+
+  const realWords = ['"The"', '"film"', '"was"', '"…"'];
+  const total = k + realWords.length;
+  const tokW = Math.min(76, Math.floor(540 / total) - 10);
+  const tokH = 46;
+  const gap = 8;
+  const startX = Math.max(24, Math.floor((700 - total * (tokW + gap)) / 2));
+  const tokY = 66;
+  const midY = tokY + tokH / 2;
+
+  for (let i = 0; i < k; i++) {
+    const x = startX + i * (tokW + gap);
+    svg.appendChild(mkEl('rect', { x, y: tokY, width: tokW, height: tokH, rx: 7,
+      fill: '#E1F5EE', stroke: '#1D9E75', 'stroke-width': '1.5' }));
+    svg.appendChild(mkTxt(x + tokW / 2, tokY + 19, `v${i + 1}`, { size: '13', weight: '700', fill: '#085041' }));
+    svg.appendChild(mkTxt(x + tokW / 2, tokY + 34, '[…]', { size: '9', fill: '#0F6E56' }));
+  }
+
+  for (let i = 0; i < realWords.length; i++) {
+    const x = startX + (k + i) * (tokW + gap);
+    svg.appendChild(mkEl('rect', { x, y: tokY, width: tokW, height: tokH, rx: 6,
+      fill: '#F1EFE8', stroke: '#B4B2A9', 'stroke-width': '1' }));
+    svg.appendChild(mkTxt(x + tokW / 2, tokY + 27, realWords[i], { size: '10', fill: '#444441' }));
+  }
+
+  const rightEdge = startX + total * (tokW + gap) - gap;
+
+  const arr = mkEl('line', { x1: rightEdge + 6, y1: midY, x2: rightEdge + 36, y2: midY,
+    stroke: '#888780', 'stroke-width': '1.5', 'marker-end': 'url(#aarr)' });
+  svg.appendChild(arr);
+
+  const llmX = rightEdge + 40, llmY = tokY - 20, llmW = 120, llmH = tokH + 40;
+  svg.appendChild(mkEl('rect', { x: llmX, y: llmY, width: llmW, height: llmH, rx: 10,
+    fill: '#F1EFE8', stroke: '#B4B2A9', 'stroke-width': '1', 'stroke-dasharray': '5 3' }));
+  svg.appendChild(mkTxt(llmX + llmW / 2, llmY + 26, 'Frozen LLM', { size: '12', weight: '700', fill: '#444441' }));
+  svg.appendChild(mkTxt(llmX + llmW / 2, llmY + 44, 'weights 🔒', { size: '10', fill: '#5F5E5A' }));
+  svg.appendChild(mkTxt(llmX + llmW / 2, llmY + 60, '7B+ params', { size: '9', fill: '#888780' }));
+
+  svg.appendChild(mkEl('line', { x1: llmX + llmW + 6, y1: midY, x2: llmX + llmW + 34, y2: midY,
+    stroke: '#888780', 'stroke-width': '1.5', 'marker-end': 'url(#aarr)' }));
+
+  const outX = llmX + llmW + 38, outY = tokY - 10;
+  svg.appendChild(mkEl('rect', { x: outX, y: outY, width: 88, height: tokH + 20, rx: 9,
+    fill: '#FAEEDA', stroke: '#BA7517', 'stroke-width': '1' }));
+  svg.appendChild(mkTxt(outX + 44, outY + 24, 'Output', { size: '12', weight: '700', fill: '#633806' }));
+  svg.appendChild(mkTxt(outX + 44, outY + 42, 'P(y | x)', { size: '11', fill: '#854F0B' }));
+
+  const params = k * 768;
+  const pct = (params / 7e9 * 100).toFixed(5);
+  document.getElementById('arch-note').innerHTML =
+    `<strong>${k} soft token${k > 1 ? 's' : ''}</strong> × 768 dimensions = ` +
+    `<strong>${params.toLocaleString()} trainable parameters</strong>. ` +
+    `Against a 7B LLM that is <strong>${pct}%</strong> of total params — ` +
+    `yet the model fully adapts its behaviour for a new task. ` +
+    `One frozen checkpoint, many lightweight soft prompts swapped in and out.`;
+}
+
+const STEPS = [
+  {
+    fwd: 0.9, out: 0.9, lossBox: 0.15, grad: 0, update: 0,
+    title: '① Forward pass',
+    sub: 'Soft tokens + real tokens flow forward through the frozen LLM.',
+    info: 'The soft token vectors (v₁…vₖ) are concatenated with the real input token embeddings. This combined sequence passes forward through all frozen transformer layers — attention heads, feed-forward blocks, layer norms — exactly as in normal inference. <strong>No weights change.</strong> This is pure forward computation.'
+  },
+  {
+    fwd: 0.9, out: 0.9, lossBox: 1, grad: 0, update: 0,
+    title: '② Compute loss',
+    sub: 'Compare model output P(y|x) to the ground-truth label.',
+    info: 'A task-specific loss function is evaluated — <strong>cross-entropy</strong> for classification, <strong>MSE</strong> for regression, <strong>sequence loss</strong> for generation. This produces a scalar L. The gradient of L with respect to all upstream computations is now well-defined, including tracing all the way back through the frozen LLM to the soft token inputs.'
+  },
+  {
+    fwd: 0.5, out: 0.5, lossBox: 1, grad: 1, update: 0,
+    title: '③ Backpropagation',
+    sub: 'Gradient flows backward through the frozen LLM — but only updates soft tokens.',
+    info: 'Gradients propagate backwards via the chain rule: ∂L/∂output → ∂L/∂hidden states → … → <strong>∂L/∂v</strong>. The LLM weights <em>receive gradient computations</em> (this is unavoidable to propagate the signal) but are <strong>detached from the optimizer</strong> — they are never modified. The gradient arrives at the soft token vectors v₁…vₖ.'
+  },
+  {
+    fwd: 0.5, out: 0.5, lossBox: 1, grad: 1, update: 0.55,
+    title: '④ Update soft tokens only',
+    sub: 'Optimizer step on v₁…vₖ only. The LLM remains bit-for-bit identical.',
+    info: 'The optimizer (Adam, AdaFactor, etc.) applies a gradient update <strong>exclusively to the soft token vectors</strong>. The LLM\'s billions of parameters remain byte-for-byte identical to the original checkpoint. Because so few parameters are trained, soft prompting converges quickly and uses a fraction of the GPU memory of full fine-tuning. Repeat for each batch.'
+  }
+];
+
+function set(id, attr, val) {
+  const e = document.getElementById(id);
+  if (e) e.setAttribute(attr, val);
+}
+
+function trainStep(i) {
+  document.querySelectorAll('.step-btn').forEach((b, bi) => b.classList.toggle('active', bi === i));
+  const s = STEPS[i];
+
+  const fwdEl = document.getElementById('fwd-arrow');
+  if (fwdEl) { fwdEl.setAttribute('opacity', s.fwd); fwdEl.classList.toggle('anim-fwd', s.fwd > 0.5); }
+  const outEl = document.getElementById('out-arrow');
+  if (outEl) { outEl.setAttribute('opacity', s.out); outEl.classList.toggle('anim-fwd', s.out > 0.5); }
+
+  set('loss-arrow-down', 'opacity', s.lossBox > 0.5 ? 0.9 : 0.15);
+  set('loss-box', 'opacity', s.lossBox);
+  set('loss-lbl', 'opacity', s.lossBox);
+  set('loss-sub', 'opacity', s.lossBox);
+
+  const gp = document.getElementById('grad-path');
+  const gl = document.getElementById('grad-lbl');
+  if (gp) { gp.setAttribute('opacity', s.grad); gp.classList.toggle('anim-back', s.grad > 0); }
+  if (gl) gl.setAttribute('opacity', s.grad);
+
+  const ug = document.getElementById('update-glow');
+  if (ug) { ug.setAttribute('opacity', s.update); ug.classList.toggle('anim-pulse', s.update > 0); }
+
+  const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const textFill = isDark ? '#e8e6df' : '#1a1a18';
+  const subFill  = isDark ? '#a8a69f' : '#5f5e5a';
+
+  const ttEl = document.getElementById('train-title');
+  const tsEl = document.getElementById('train-sub');
+  if (ttEl) { ttEl.textContent = s.title; ttEl.setAttribute('fill', textFill); }
+  if (tsEl) { tsEl.textContent = s.sub;   tsEl.setAttribute('fill', subFill); }
+
+  const panel = document.getElementById('train-panel');
+  panel.querySelector('.phase-lbl').textContent = `Phase ${i + 1} of 4`;
+  panel.querySelector('p').innerHTML = s.info;
+}
+
+updateArch(3);
+document.getElementById('k-slider').addEventListener('input', e => updateArch(+e.target.value));
+</script>
+</body>
+</html>

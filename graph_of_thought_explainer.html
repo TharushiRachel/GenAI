@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Graph of Thought — Interactive Explainer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:wght@300;400;500&family=DM+Serif+Display:ital@0;1&display=swap');
+  :root {
+    --bg:#0a0d0e;--bg2:#111516;--bg3:#181e1f;--bg4:#1f2829;
+    --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+    --text:#dff4f0;--text2:#7a9a96;--text3:#3a5550;
+    --accent:#2dd4bf;--accent2:#0f9d8a;--accent-dim:rgba(45,212,191,0.1);--accent-dim2:rgba(45,212,191,0.05);
+    --purple:#a78bfa;--purple-dim:rgba(167,139,250,0.1);
+    --amber:#fbbf24;--amber-dim:rgba(251,191,36,0.1);
+    --coral:#f87171;--coral-dim:rgba(248,113,113,0.1);
+    --blue:#60a5fa;--blue-dim:rgba(96,165,250,0.1);
+    --green:#4ade80;--green-dim:rgba(74,222,128,0.1);
+    --r:8px;--r2:12px;
+    --mono:'DM Mono',monospace;--sans:'DM Sans',sans-serif;--serif:'DM Serif Display',serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.65;min-height:100vh;}
+  .hero{padding:3rem 2.5rem 2rem;border-bottom:1px solid var(--border);max-width:900px;margin:0 auto;}
+  .hero-tag{font-family:var(--mono);font-size:11px;letter-spacing:0.12em;color:var(--accent);text-transform:uppercase;margin-bottom:0.75rem;}
+  .hero h1{font-family:var(--serif);font-size:clamp(2rem,5vw,3rem);font-weight:400;line-height:1.15;margin-bottom:1rem;}
+  .hero h1 em{font-style:italic;color:var(--accent);}
+  .hero p{font-size:15px;color:var(--text2);max-width:560px;line-height:1.7;}
+  .nav{position:sticky;top:0;z-index:100;background:rgba(10,13,14,0.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:0 2.5rem;max-width:900px;margin:0 auto;display:flex;gap:0;}
+  .nav-btn{font-family:var(--mono);font-size:11px;letter-spacing:0.06em;padding:0.9rem 1.25rem;border:none;background:none;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;transition:all 0.2s;text-transform:uppercase;white-space:nowrap;}
+  .nav-btn:hover{color:var(--text2);}
+  .nav-btn.active{color:var(--accent);border-bottom-color:var(--accent);}
+  main{max-width:900px;margin:0 auto;}
+  .panel{display:none;padding:2.5rem;}
+  .panel.active{display:block;animation:fadeUp 0.3s ease;}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  .section-label{font-family:var(--mono);font-size:10px;letter-spacing:0.14em;color:var(--text3);text-transform:uppercase;margin-bottom:0.5rem;}
+  h2{font-family:var(--serif);font-size:1.6rem;font-weight:400;color:var(--text);margin-bottom:0.75rem;}
+  .lead{font-size:14px;color:var(--text2);line-height:1.7;margin-bottom:2rem;max-width:600px;}
+  hr.div{border:none;border-top:1px solid var(--border);margin:2rem 0;}
+
+  .tree-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:1.5rem;margin:1.5rem 0;overflow-x:auto;}
+
+  /* feature comparison boxes */
+  .feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin:1.5rem 0;}
+  @media(max-width:620px){.feat-grid{grid-template-columns:1fr;}}
+  .feat-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:1.1rem;}
+  .feat-card .ft{font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.5rem;}
+  .feat-card h3{font-size:13px;font-weight:500;color:var(--text);margin-bottom:0.4rem;}
+  .feat-card p{font-size:12px;color:var(--text2);line-height:1.55;}
+
+  /* Steps */
+  .step-tl{position:relative;margin:1.5rem 0;}
+  .step-tl::before{content:'';position:absolute;left:19px;top:0;bottom:0;width:1px;background:var(--border2);}
+  .step-item{display:flex;gap:1.25rem;margin-bottom:1.5rem;cursor:pointer;position:relative;}
+  .step-num{width:38px;height:38px;border-radius:50%;border:1px solid var(--border2);background:var(--bg2);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;color:var(--text3);flex-shrink:0;transition:all 0.25s;z-index:1;}
+  .step-item.active .step-num{background:var(--accent-dim);border-color:var(--accent);color:var(--accent);}
+  .step-content{padding-top:6px;flex:1;}
+  .step-content h3{font-size:14px;font-weight:500;color:var(--text);margin-bottom:4px;}
+  .step-content p{font-size:13px;color:var(--text2);line-height:1.6;}
+  .step-detail{display:none;margin-top:0.75rem;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:1rem;font-family:var(--mono);font-size:12px;color:var(--text2);line-height:1.6;white-space:pre-wrap;}
+  .step-item.active .step-detail{display:block;}
+  .ca{color:var(--accent);}
+  .ct{color:var(--accent);}
+  .cp{color:var(--purple);}
+  .cg{color:var(--green);}
+  .cam{color:var(--amber);}
+  .cc{color:var(--coral);}
+  .cb{color:var(--blue);}
+  .cco{color:var(--text3);font-style:italic;}
+
+  /* variant cards */
+  .type-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin:1.5rem 0;}
+  .type-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem;cursor:pointer;transition:border-color 0.2s,background 0.2s;}
+  .type-card:hover{border-color:var(--border2);background:var(--bg3);}
+  .type-card.sel{border-color:var(--accent);background:var(--accent-dim2);}
+  .type-card .vt{font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.4rem;}
+  .type-card h3{font-size:13px;font-weight:500;color:var(--text);margin-bottom:0.3rem;}
+  .type-card p{font-size:12px;color:var(--text2);line-height:1.5;}
+  .type-detail{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:1.5rem;margin-top:1rem;display:none;}
+  .type-detail.show{display:block;}
+  .type-detail h4{font-size:13px;font-weight:500;margin-bottom:0.5rem;color:var(--text);}
+  .type-detail p{font-size:13px;color:var(--text2);line-height:1.65;margin-bottom:1rem;}
+  .code-block{background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:1rem 1.25rem;font-family:var(--mono);font-size:12px;color:var(--text2);white-space:pre-wrap;line-height:1.6;}
+  .ck{color:var(--accent);}
+  .cv{color:var(--green);}
+  .cs{color:var(--amber);}
+  .cco2{color:var(--text3);font-style:italic;}
+
+  /* Compare */
+  .tbl{width:100%;border-collapse:collapse;margin:1.5rem 0;font-size:13px;}
+  .tbl th{font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);padding:0.6rem 1rem;text-align:left;border-bottom:1px solid var(--border2);background:var(--bg2);}
+  .tbl td{padding:0.75rem 1rem;border-bottom:1px solid var(--border);color:var(--text2);vertical-align:top;}
+  .tbl tr:last-child td{border-bottom:none;}
+  .tbl td:first-child{color:var(--text);font-weight:500;}
+  .good{color:var(--green);font-size:11px;}
+  .bad{color:var(--coral);font-size:11px;}
+  .mid{color:var(--amber);font-size:11px;}
+  .adv-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1.5rem 0;}
+  @media(max-width:560px){.adv-grid{grid-template-columns:1fr;}}
+  .adv-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem;}
+  .adv-card .card-title{font-family:var(--mono);font-size:10px;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:0.75rem;}
+  .adv-card p{font-size:13px;color:var(--text2);line-height:1.6;margin-bottom:0.5rem;}
+  .pill{display:inline-block;font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:999px;letter-spacing:0.05em;margin-right:4px;}
+  .pill-t{background:var(--accent-dim);color:var(--accent);border:1px solid rgba(45,212,191,0.2);}
+  .pill-c{background:var(--coral-dim);color:var(--coral);border:1px solid rgba(248,113,113,0.2);}
+  .footer{max-width:900px;margin:0 auto;padding:1.5rem 2.5rem;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+  .footer p{font-family:var(--mono);font-size:11px;color:var(--text3);}
+</style>
+</head>
+<body>
+<div class="hero">
+  <div class="hero-tag">Prompt engineering technique</div>
+  <h1>Graph of <em>Thought</em></h1>
+  <p>The most expressive reasoning structure: a directed graph where thoughts can branch, merge across branches, and form feedback loops — overcoming the fundamental limitations of both linear chains and isolated trees.</p>
+</div>
+
+<div class="nav">
+  <button class="nav-btn active" onclick="showTab('concept')">Concept</button>
+  <button class="nav-btn" onclick="showTab('steps')">How it works</button>
+  <button class="nav-btn" onclick="showTab('types')">Operations</button>
+  <button class="nav-btn" onclick="showTab('compare')">vs other methods</button>
+</div>
+
+<main>
+
+<!-- TAB 1: CONCEPT -->
+<div class="panel active" id="tab-concept">
+  <div class="section-label">The core idea</div>
+  <h2>Thoughts that talk to each other</h2>
+  <p class="lead">In Tree of Thought, branches are strictly isolated — a discovery on branch A can never reach branch B. Graph of Thought removes that restriction: any thought node can send an edge to any other thought node, enabling cross-branch updates, merging of parallel insights, and directed feedback cycles.</p>
+
+  <div class="tree-wrap">
+    <div style="font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);margin-bottom:1.25rem">GoT graph — planning a trip with interdependent constraints</div>
+    <svg width="100%" viewBox="0 0 760 430" style="overflow:visible">
+      <defs>
+        <marker id="arrg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="#3a5550" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+        <marker id="arrga" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="#2dd4bf" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+        <marker id="arrco" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="#f87171" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+        <marker id="arram" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+      </defs>
+
+      <!-- ROOT -->
+      <rect x="285" y="10" width="190" height="46" rx="9" fill="rgba(167,139,250,0.12)" stroke="#a78bfa" stroke-width="1.5"/>
+      <text x="380" y="30" text-anchor="middle" font-size="11" font-weight="500" fill="#c4b5fd" font-family="DM Mono,monospace">Problem</text>
+      <text x="380" y="45" text-anchor="middle" font-size="10" fill="#8b7fd4" font-family="DM Mono,monospace">Plan trip: $2k, 5 days, Japan</text>
+
+      <!-- Root → T1,T2,T3 edges -->
+      <line x1="340" y1="56" x2="150" y2="116" stroke="#3a5550" stroke-width="1" marker-end="url(#arrg)"/>
+      <line x1="380" y1="56" x2="380" y2="116" stroke="#3a5550" stroke-width="1" marker-end="url(#arrg)"/>
+      <line x1="420" y1="56" x2="600" y2="116" stroke="#3a5550" stroke-width="1" marker-end="url(#arrg)"/>
+
+      <!-- T1: Budget -->
+      <rect x="60" y="116" width="180" height="46" rx="8" fill="rgba(45,212,191,0.08)" stroke="#2dd4bf" stroke-width="1"/>
+      <text x="150" y="135" text-anchor="middle" font-size="10" font-weight="500" fill="#5eead4" font-family="DM Mono,monospace">Budget</text>
+      <text x="150" y="150" text-anchor="middle" font-size="9" fill="#2dd4bf" font-family="DM Mono,monospace">constraint analysis</text>
+
+      <!-- T2: Schedule -->
+      <rect x="285" y="116" width="190" height="46" rx="8" fill="rgba(45,212,191,0.08)" stroke="#2dd4bf" stroke-width="1"/>
+      <text x="380" y="135" text-anchor="middle" font-size="10" font-weight="500" fill="#5eead4" font-family="DM Mono,monospace">Schedule</text>
+      <text x="380" y="150" text-anchor="middle" font-size="9" fill="#2dd4bf" font-family="DM Mono,monospace">5 days itinerary</text>
+
+      <!-- T3: Logistics -->
+      <rect x="510" y="116" width="180" height="46" rx="8" fill="rgba(45,212,191,0.08)" stroke="#2dd4bf" stroke-width="1"/>
+      <text x="600" y="135" text-anchor="middle" font-size="10" font-weight="500" fill="#5eead4" font-family="DM Mono,monospace">Logistics</text>
+      <text x="600" y="150" text-anchor="middle" font-size="9" fill="#2dd4bf" font-family="DM Mono,monospace">visa + entry rules</text>
+
+      <!-- T1 → T1a, T1b -->
+      <line x1="120" y1="162" x2="80" y2="222" stroke="#3a5550" stroke-width="1" marker-end="url(#arrg)"/>
+      <line x1="180" y1="162" x2="230" y2="222" stroke="#3a5550" stroke-width="1" marker-end="url(#arrg)"/>
+      <!-- T2 → T2a -->
+      <line x1="380" y1="162" x2="380" y2="222" stroke="#3a5550" stroke-width="1" marker-end="url(#arrg)"/>
+      <!-- T3 → T3a, T3b -->
+      <line x1="570" y1="162" x2="520" y2="222" stroke="#3a5550" stroke-width="1" marker-end="url(#arrg)"/>
+      <line x1="630" y1="162" x2="670" y2="222" stroke="#3a5550" stroke-width="1" marker-end="url(#arrg)"/>
+
+      <!-- T1a: Flights -->
+      <rect x="30" y="222" width="110" height="42" rx="7" fill="rgba(45,212,191,0.07)" stroke="#2dd4bf" stroke-width="1"/>
+      <text x="85" y="239" text-anchor="middle" font-size="10" fill="#5eead4" font-family="DM Mono,monospace">Flights</text>
+      <text x="85" y="253" text-anchor="middle" font-size="9" fill="#2dd4bf" font-family="DM Mono,monospace">$900 budget</text>
+
+      <!-- T1b: Hotel -->
+      <rect x="178" y="222" width="110" height="42" rx="7" fill="rgba(45,212,191,0.07)" stroke="#2dd4bf" stroke-width="1"/>
+      <text x="233" y="239" text-anchor="middle" font-size="10" fill="#5eead4" font-family="DM Mono,monospace">Hotel choice</text>
+      <text x="233" y="253" text-anchor="middle" font-size="9" fill="#2dd4bf" font-family="DM Mono,monospace">vs hostel?</text>
+
+      <!-- T2a: 5 days -->
+      <rect x="320" y="222" width="120" height="42" rx="7" fill="rgba(45,212,191,0.07)" stroke="#2dd4bf" stroke-width="1"/>
+      <text x="380" y="239" text-anchor="middle" font-size="10" fill="#5eead4" font-family="DM Mono,monospace">5 days Tokyo</text>
+      <text x="380" y="253" text-anchor="middle" font-size="9" fill="#2dd4bf" font-family="DM Mono,monospace">single city best</text>
+
+      <!-- T3a: Entry -->
+      <rect x="468" y="222" width="110" height="42" rx="7" fill="rgba(45,212,191,0.07)" stroke="#2dd4bf" stroke-width="1"/>
+      <text x="523" y="239" text-anchor="middle" font-size="10" fill="#5eead4" font-family="DM Mono,monospace">Entry rules</text>
+      <text x="523" y="253" text-anchor="middle" font-size="9" fill="#2dd4bf" font-family="DM Mono,monospace">open for tourism</text>
+
+      <!-- T3b: Visa conflict — RED node -->
+      <rect x="622" y="222" width="110" height="42" rx="7" fill="rgba(248,113,113,0.1)" stroke="#f87171" stroke-width="1.5"/>
+      <text x="677" y="239" text-anchor="middle" font-size="10" font-weight="500" fill="#fca5a5" font-family="DM Mono,monospace">Visa conflict</text>
+      <text x="677" y="253" text-anchor="middle" font-size="9" fill="#f87171" font-family="DM Mono,monospace">hostel restriction</text>
+
+      <!-- CROSS-EDGE: T3b → T1b (the key GoT feature) -->
+      <path d="M622 243 Q 420 195 290 243" fill="none" stroke="#f87171" stroke-width="2" stroke-dasharray="6 3" marker-end="url(#arrco)"/>
+      <rect x="420" y="185" width="60" height="18" rx="9" fill="rgba(248,113,113,0.12)" stroke="rgba(248,113,113,0.3)" stroke-width="0.5"/>
+      <text x="450" y="198" text-anchor="middle" font-size="9" fill="#f87171" font-family="DM Mono,monospace">refine ↺</text>
+
+      <!-- T1a, T1b (updated), T2a, T3a → Merge -->
+      <line x1="85" y1="264" x2="270" y2="328" stroke="#fbbf24" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#arram)"/>
+      <line x1="233" y1="264" x2="295" y2="328" stroke="#fbbf24" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#arram)"/>
+      <line x1="380" y1="264" x2="360" y2="328" stroke="#fbbf24" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#arram)"/>
+      <line x1="523" y1="264" x2="420" y2="328" stroke="#fbbf24" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#arram)"/>
+
+      <!-- MERGE node -->
+      <rect x="270" y="328" width="220" height="46" rx="9" fill="rgba(251,191,36,0.1)" stroke="#fbbf24" stroke-width="1.5"/>
+      <text x="380" y="348" text-anchor="middle" font-size="11" font-weight="500" fill="#fde68a" font-family="DM Mono,monospace">Synthesis</text>
+      <text x="380" y="363" text-anchor="middle" font-size="9" fill="#fbbf24" font-family="DM Mono,monospace">merge 4 branches → $2,000 plan</text>
+
+      <!-- Merge → Answer -->
+      <line x1="380" y1="374" x2="380" y2="400" stroke="#2dd4bf" stroke-width="1.5" marker-end="url(#arrga)"/>
+      <rect x="310" y="400" width="140" height="28" rx="14" fill="rgba(45,212,191,0.12)" stroke="#2dd4bf" stroke-width="1.5"/>
+      <text x="380" y="418" text-anchor="middle" font-size="10" font-weight="500" fill="#5eead4" font-family="DM Mono,monospace">Final plan ✓</text>
+
+      <!-- Legend -->
+      <line x1="30" y1="420" x2="58" y2="420" stroke="#f87171" stroke-width="2" stroke-dasharray="5 3"/>
+      <text x="64" y="424" font-size="9" fill="#7a9a96" font-family="DM Mono,monospace">Cross-edge (impossible in tree)</text>
+      <line x1="300" y1="420" x2="328" y2="420" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <text x="334" y="424" font-size="9" fill="#7a9a96" font-family="DM Mono,monospace">Merge edge</text>
+      <line x1="510" y1="420" x2="538" y2="420" stroke="#3a5550" stroke-width="1"/>
+      <text x="544" y="424" font-size="9" fill="#7a9a96" font-family="DM Mono,monospace">Branch edge</text>
+    </svg>
+  </div>
+
+  <hr class="div">
+
+  <div class="section-label">The three new capabilities</div>
+  <h2>What graphs add over trees</h2>
+  <div class="feat-grid">
+    <div class="feat-card" style="border-color:rgba(248,113,113,0.2)">
+      <div class="ft" style="color:var(--coral)">Cross-edges</div>
+      <h3>Branch-to-branch updates</h3>
+      <p>A thought on branch A can send information to a thought on branch B. In the example, the Visa conflict node directly updated Hotel choice — impossible in a tree.</p>
+    </div>
+    <div class="feat-card" style="border-color:rgba(251,191,36,0.2)">
+      <div class="ft" style="color:var(--amber)">Merge nodes</div>
+      <h3>N-to-1 aggregation</h3>
+      <p>Multiple parallel thoughts converge into a single synthesis node that aggregates their combined findings. Trees can only produce one winner; graphs combine them all.</p>
+    </div>
+    <div class="feat-card" style="border-color:rgba(167,139,250,0.2)">
+      <div class="ft" style="color:var(--purple)">Directed cycles</div>
+      <h3>Feedback loops</h3>
+      <p>A later thought can feed back to an earlier one, propagating a refined belief before the rest of the graph continues. This enables iterative, self-correcting reasoning.</p>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 2: HOW IT WORKS -->
+<div class="panel" id="tab-steps">
+  <div class="section-label">The algorithm</div>
+  <h2>Four GoT operations</h2>
+  <p class="lead">Click each operation to see its prompt pattern.</p>
+
+  <div class="step-tl">
+    <div class="step-item active" onclick="toggleStep(this)">
+      <div class="step-num">1</div>
+      <div class="step-content">
+        <h3>Decompose — fan out from root</h3>
+        <p>Like ToT, the root node spawns parallel branches. Each branch owns a sub-problem that can be reasoned about independently.</p>
+        <div class="step-detail"><span class="ca">DECOMPOSITION PROMPT:</span>
+
+<span class="cs">"Break this problem into parallel sub-problems that can each
+be reasoned about independently:
+'Plan a 5-day Japan trip on a $2,000 budget'
+
+Identify 3 distinct constraint dimensions. Return as JSON:
+[{'id': 'T1', 'dimension': ..., 'question': ...}, ...]"</span>
+
+<span class="cg">MODEL OUTPUT:</span>
+<span class="ct">[
+  {"id": "T1", "dimension": "Budget",   "question": "How to allocate $2k?"},
+  {"id": "T2", "dimension": "Schedule", "question": "What to do in 5 days?"},
+  {"id": "T3", "dimension": "Logistics","question": "Any entry/visa blockers?"}
+]</span>
+
+<span class="cco">// Each node T1, T2, T3 is now an independent thread.</span></div>
+      </div>
+    </div>
+
+    <div class="step-item" onclick="toggleStep(this)">
+      <div class="step-num">2</div>
+      <div class="step-content">
+        <h3>Cross-link — discover and send inter-branch edges</h3>
+        <p>After a branch produces a finding, the system checks whether it conflicts with or informs any other branch. If so, a directed edge is created.</p>
+        <div class="step-detail"><span class="ca">CROSS-LINK DETECTION PROMPT:</span>
+
+<span class="cs">"You are reasoning about Japan trip planning.
+
+Branch T3 (Logistics) just found:
+  'Some hostels in Japan require specific visa documentation
+   that standard tourist visas do not provide.'
+
+Current state of other branches:
+  T1b (Hotel choice): considering hostel vs hotel — UNDECIDED
+
+Does this finding affect any other branch?
+If yes, return: {'cross_edge': {'from': 'T3b', 'to': 'T1b', 'update': ...}}"</span>
+
+<span class="cc">CROSS-EDGE DETECTED:</span>
+<span class="cam">{'cross_edge': {
+  'from': 'T3b',
+  'to': 'T1b',
+  'update': 'Hostel option is constrained by visa type.
+             Recommend upgrading to budget hotel ($100-130/night).'
+}}</span>
+
+<span class="cco">// T1b (Hotel choice) is now updated with this constraint
+// BEFORE the merge node is reached.</span></div>
+      </div>
+    </div>
+
+    <div class="step-item" onclick="toggleStep(this)">
+      <div class="step-num">3</div>
+      <div class="step-content">
+        <h3>Feedback cycle — propagate a revised belief</h3>
+        <p>When a cross-edge causes a belief update, the affected node re-reasons with the new information, potentially generating a revised output that flows forward.</p>
+        <div class="step-detail"><span class="ca">BELIEF UPDATE PROMPT (T1b receives cross-edge):</span>
+
+<span class="cs">"Branch T1b (Hotel choice) has received an update:
+
+ORIGINAL REASONING:
+  'Budget hostels: ~$30/night × 5 = $150. Saves $350 vs hotel.'
+
+INCOMING UPDATE FROM T3b:
+  'Hostel option requires specific visa documentation
+   not available on standard tourist visa.'
+
+Re-reason about hotel/accommodation choice given this constraint.
+Output a revised conclusion."</span>
+
+<span class="cg">REVISED T1b OUTPUT:</span>
+<span class="ct">Given visa constraint, hostel option is eliminated.
+Recommended: Budget hotel in Shinjuku, ~$120/night.
+5 nights = $600. This fits within the $2,000 budget.
+(Updated from original $150 hostel estimate)</span>
+
+<span class="cco">// The revised belief now flows forward to the merge node.</span></div>
+      </div>
+    </div>
+
+    <div class="step-item" onclick="toggleStep(this)">
+      <div class="step-num">4</div>
+      <div class="step-content">
+        <h3>Merge — aggregate all branches into a synthesis</h3>
+        <p>Once all branches have completed (including any cross-link updates), their outputs are passed to a merge node that produces the final integrated answer.</p>
+        <div class="step-detail"><span class="ca">MERGE PROMPT:</span>
+
+<span class="cs">"You are synthesising findings from multiple parallel analyses
+of the same problem: 'Plan a 5-day Japan trip on $2,000'.
+
+Branch outputs:
+  T1a (Flights):  Budget airline + 1 layover = $900
+  T1b (Hotel):    Budget hotel Shinjuku = $600 (updated by T3b)
+  T2a (Schedule): 5 days Tokyo-only is optimal
+  T3a (Entry):    Standard tourist entry, no restrictions
+  T3b (Visa):     Hostel excluded; fed cross-edge to T1b ✓
+
+Produce a single coherent travel plan that satisfies all constraints.
+Check: total cost must be ≤ $2,000."</span>
+
+<span class="cg">MERGED OUTPUT:</span>
+<span class="ct">Plan: Fly budget airline via 1 layover ($900).
+Stay at Shinjuku budget hotel ($120/night × 5 = $600).
+Spend 5 full days in Tokyo.
+Remaining: $2,000 - $900 - $600 = $500 for food + activities.
+Budget check: $2,000 total. ✓</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 3: OPERATIONS -->
+<div class="panel" id="tab-types">
+  <div class="section-label">Graph primitives</div>
+  <h2>Core GoT operations</h2>
+  <p class="lead">GoT is defined by four primitive operations that can be composed into any reasoning topology.</p>
+
+  <div class="type-grid">
+    <div class="type-card sel" onclick="selType(this,'agg')">
+      <div class="vt" style="color:var(--accent)">Aggregate</div>
+      <h3>Many → one</h3>
+      <p>Combine the outputs of multiple thought nodes into a single summary node.</p>
+    </div>
+    <div class="type-card" onclick="selType(this,'ref')">
+      <div class="vt" style="color:var(--coral)">Refine</div>
+      <h3>Node improvement</h3>
+      <p>Iteratively improve a single thought node using feedback from an evaluator.</p>
+    </div>
+    <div class="type-card" onclick="selType(this,'gen')">
+      <div class="vt" style="color:var(--amber)">Generate</div>
+      <h3>One → many</h3>
+      <p>Fan out from a single node to produce multiple candidate continuations.</p>
+    </div>
+    <div class="type-card" onclick="selType(this,'score')">
+      <div class="vt" style="color:var(--blue)">Score</div>
+      <h3>Evaluate a node</h3>
+      <p>Assign a quality score to a thought — used to decide pruning or aggregation weights.</p>
+    </div>
+  </div>
+
+  <div class="type-detail show" id="td-agg">
+    <h4>Aggregate — the N-to-1 merge</h4>
+    <p>Takes the outputs of N parallel thought nodes and produces a single coherent synthesis. This is the operation that trees fundamentally cannot perform — they can only select a single winner, whereas aggregation combines all survivors.</p>
+    <div class="code-block"><span class="ck">class</span> <span class="cv">AggregateOp</span>:
+    <span class="cco2">"""Combine N thought outputs into one synthesis."""</span>
+
+    <span class="ck">def</span> <span class="cv">run</span>(self, inputs: list[ThoughtNode], model) -> ThoughtNode:
+        summaries = [n.output <span class="ck">for</span> n <span class="ck">in</span> inputs]
+        prompt = <span class="cs">f"""
+        You are synthesising {len(inputs)} parallel analyses.
+        Each analysis addressed a different dimension of the same problem.
+
+        Analyses:
+        {chr(10).join(f'  [{i+1}] {s}' for i, s in enumerate(summaries))}
+
+        Produce a single coherent conclusion that integrates all findings.
+        Resolve any conflicts explicitly.
+        """</span>
+        output = model.generate(prompt)
+        <span class="ck">return</span> ThoughtNode(
+            parents=inputs,
+            output=output,
+            node_type=<span class="cs">"merge"</span>
+        )</div>
+  </div>
+
+  <div class="type-detail" id="td-ref">
+    <h4>Refine — iterative self-improvement</h4>
+    <p>The Refine operation is the graph primitive that enables feedback cycles. A thought is scored, the score plus failure analysis is fed back to the node, and a new version is generated. This can repeat until a quality threshold is reached.</p>
+    <div class="code-block"><span class="ck">def</span> <span class="cv">refine</span>(node: ThoughtNode, model, evaluator, max_iters=<span class="cs">3</span>):
+    current = node
+    <span class="ck">for</span> i <span class="ck">in</span> range(max_iters):
+        score, feedback = evaluator(current.output)
+        <span class="ck">if</span> score >= <span class="cs">0.9</span>:
+            <span class="ck">break</span>  <span class="cco2"># good enough</span>
+        prompt = <span class="cs">f"""
+        Previous attempt (score {score:.2f}):
+        {current.output}
+
+        Feedback: {feedback}
+
+        Produce an improved version that addresses the feedback.
+        """</span>
+        new_output = model.generate(prompt)
+        current = ThoughtNode(
+            parents=[current],
+            output=new_output,
+            node_type=<span class="cs">"refined"</span>,
+            metadata={<span class="cs">"iteration"</span>: i+<span class="cs">1</span>, <span class="cs">"score"</span>: score}
+        )
+    <span class="ck">return</span> current</div>
+  </div>
+
+  <div class="type-detail" id="td-gen">
+    <h4>Generate — fan-out to candidates</h4>
+    <p>The Generate operation expands one node into k candidate continuations. This is shared with Tree of Thought — the difference is that in GoT these candidates can later be merged or cross-linked, whereas in ToT only one survives.</p>
+    <div class="code-block"><span class="ck">def</span> <span class="cv">generate</span>(node: ThoughtNode, model, k=<span class="cs">4</span>) -> list[ThoughtNode]:
+    prompt = <span class="cs">f"""
+    Current reasoning state:
+    {node.output}
+
+    Generate {k} distinct continuations. Each should:
+    - Take a meaningfully different approach
+    - Be internally consistent with what came before
+    - Be self-contained (readable without context)
+
+    Return as JSON array: [{{"id": 1, "continuation": "..."}}, ...]
+    """</span>
+    raw = model.generate(prompt)
+    candidates = json.loads(raw)
+    <span class="ck">return</span> [
+        ThoughtNode(parents=[node], output=c[<span class="cs">"continuation"</span>])
+        <span class="ck">for</span> c <span class="ck">in</span> candidates
+    ]</div>
+  </div>
+
+  <div class="type-detail" id="td-score">
+    <h4>Score — evaluate a thought node</h4>
+    <p>Assigns a numerical value to a thought, used to drive pruning, aggregation weighting, and feedback loop decisions. The evaluator can be a heuristic function, another LLM call, or an external ground-truth comparison.</p>
+    <div class="code-block"><span class="ck">def</span> <span class="cv">score</span>(node: ThoughtNode, model, task_context: str) -> float:
+    prompt = <span class="cs">f"""
+    Task context: {task_context}
+
+    Evaluate this reasoning step on a scale from 0.0 to 1.0:
+    "{node.output}"
+
+    Score criteria:
+    - 1.0 = completely correct, handles all edge cases
+    - 0.7 = mostly correct, minor issues
+    - 0.4 = partially correct, significant gaps
+    - 0.0 = incorrect or incoherent
+
+    Return ONLY a float between 0.0 and 1.0.
+    """</span>
+    raw = model.generate(prompt).strip()
+    <span class="ck">try</span>:
+        score = float(raw)
+        <span class="ck">return</span> max(<span class="cs">0.0</span>, min(<span class="cs">1.0</span>, score))
+    <span class="ck">except</span>:
+        <span class="ck">return</span> <span class="cs">0.5</span>  <span class="cco2"># default if parse fails</span></div>
+  </div>
+</div>
+
+<!-- TAB 4: COMPARE -->
+<div class="panel" id="tab-compare">
+  <div class="section-label">Landscape</div>
+  <h2>How GoT fits in</h2>
+  <p class="lead">GoT is the most expressive structure — and the most expensive. Use it when cross-branch information is genuinely necessary.</p>
+
+  <table class="tbl">
+    <thead>
+      <tr><th>Method</th><th>Structure</th><th>Cross-branch?</th><th>Merge?</th><th>Cycles?</th><th>Cost</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Chain of Thought</td><td>Linear chain</td><td class="bad">No</td><td class="bad">No</td><td class="bad">No</td><td class="good">1×</td></tr>
+      <tr><td>Tree of Thought</td><td>Branching tree</td><td class="bad">No</td><td class="bad">No (pick one)</td><td class="bad">No</td><td class="mid">3–10×</td></tr>
+      <tr><td style="color:var(--accent)">Graph of Thought</td><td>Directed graph</td><td class="good">Yes</td><td class="good">Yes</td><td class="good">Yes</td><td class="bad">5–20×</td></tr>
+      <tr><td>Self-consistency</td><td>k parallel chains</td><td class="bad">No</td><td class="mid">Vote only</td><td class="bad">No</td><td class="mid">k×</td></tr>
+      <tr><td>ReAct</td><td>Chain + tool calls</td><td class="bad">No</td><td class="bad">No</td><td class="mid">Implicit</td><td class="mid">2–5×</td></tr>
+    </tbody>
+  </table>
+
+  <hr class="div">
+  <div class="section-label">When GoT is the right choice</div>
+  <h2>Strengths &amp; limitations</h2>
+  <div class="adv-grid">
+    <div class="adv-card" style="border-color:rgba(45,212,191,0.2)">
+      <div class="card-title" style="color:var(--accent)">Strengths</div>
+      <p><span class="pill pill-t">Cross-constraint</span> Handles problems where constraints interact across dimensions.</p>
+      <p><span class="pill pill-t">Merging</span> Combines parallel reasoning rather than discarding all but one path.</p>
+      <p><span class="pill pill-t">Self-correcting</span> Feedback cycles propagate fixes before the final merge.</p>
+      <p><span class="pill pill-t">Expressive</span> Can represent any reasoning topology — subsumes CoT and ToT.</p>
+    </div>
+    <div class="adv-card" style="border-color:rgba(248,113,113,0.2)">
+      <div class="card-title" style="color:var(--coral)">Limitations</div>
+      <p><span class="pill pill-c">Cost</span> Cross-linking and merging require many additional LLM calls.</p>
+      <p><span class="pill pill-c">Complexity</span> Graph topology must be designed or detected — harder to implement.</p>
+      <p><span class="pill pill-c">Overkill</span> Most tasks don't need cross-branch information — use CoT/ToT instead.</p>
+      <p><span class="pill pill-c">Cycles</span> Feedback loops can diverge without careful termination conditions.</p>
+    </div>
+  </div>
+</div>
+
+</main>
+<div class="footer">
+  <p>graph_of_thought_explainer.html</p>
+  <p>Interactive visual · standalone HTML · no dependencies</p>
+</div>
+
+<script>
+function showTab(id){
+  ['concept','steps','types','compare'].forEach((t,i)=>{
+    document.querySelectorAll('.nav-btn')[i].classList.toggle('active',t===id);
+    document.getElementById('tab-'+t).classList.toggle('active',t===id);
+  });
+}
+function toggleStep(el){
+  const was=el.classList.contains('active');
+  document.querySelectorAll('.step-item').forEach(s=>s.classList.remove('active'));
+  if(!was)el.classList.add('active');
+}
+function selType(el,id){
+  document.querySelectorAll('.type-card').forEach(c=>c.classList.remove('sel'));
+  document.querySelectorAll('.type-detail').forEach(d=>d.classList.remove('show'));
+  el.classList.add('sel');
+  document.getElementById('td-'+id).classList.add('show');
+}
+</script>
+</body>
+</html>

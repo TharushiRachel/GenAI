@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chain of Thought — Interactive Explainer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:wght@300;400;500&family=DM+Serif+Display:ital@0;1&display=swap');
+  :root {
+    --bg:#0c0e10;--bg2:#131619;--bg3:#1a1e22;--bg4:#22272c;
+    --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+    --text:#e2e8f0;--text2:#8a95a0;--text3:#4a5560;
+    --accent:#38bdf8;--accent2:#0ea5e9;--accent-dim:rgba(56,189,248,0.1);--accent-dim2:rgba(56,189,248,0.05);
+    --teal:#2dd4bf;--teal-dim:rgba(45,212,191,0.1);
+    --purple:#a78bfa;--purple-dim:rgba(167,139,250,0.1);
+    --amber:#fbbf24;--amber-dim:rgba(251,191,36,0.1);
+    --coral:#f87171;--coral-dim:rgba(248,113,113,0.1);
+    --green:#4ade80;--green-dim:rgba(74,222,128,0.1);
+    --r:8px;--r2:12px;
+    --mono:'DM Mono',monospace;--sans:'DM Sans',sans-serif;--serif:'DM Serif Display',serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.65;min-height:100vh;}
+  .hero{padding:3rem 2.5rem 2rem;border-bottom:1px solid var(--border);max-width:900px;margin:0 auto;}
+  .hero-tag{font-family:var(--mono);font-size:11px;letter-spacing:0.12em;color:var(--accent);text-transform:uppercase;margin-bottom:0.75rem;}
+  .hero h1{font-family:var(--serif);font-size:clamp(2rem,5vw,3rem);font-weight:400;line-height:1.15;margin-bottom:1rem;}
+  .hero h1 em{font-style:italic;color:var(--accent);}
+  .hero p{font-size:15px;color:var(--text2);max-width:560px;line-height:1.7;}
+  .nav{position:sticky;top:0;z-index:100;background:rgba(12,14,16,0.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:0 2.5rem;max-width:900px;margin:0 auto;display:flex;gap:0;}
+  .nav-btn{font-family:var(--mono);font-size:11px;letter-spacing:0.06em;padding:0.9rem 1.25rem;border:none;background:none;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;transition:all 0.2s;text-transform:uppercase;white-space:nowrap;}
+  .nav-btn:hover{color:var(--text2);}
+  .nav-btn.active{color:var(--accent);border-bottom-color:var(--accent);}
+  main{max-width:900px;margin:0 auto;}
+  .panel{display:none;padding:2.5rem;}
+  .panel.active{display:block;animation:fadeUp 0.3s ease;}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  .section-label{font-family:var(--mono);font-size:10px;letter-spacing:0.14em;color:var(--text3);text-transform:uppercase;margin-bottom:0.5rem;}
+  h2{font-family:var(--serif);font-size:1.6rem;font-weight:400;color:var(--text);margin-bottom:0.75rem;}
+  .lead{font-size:14px;color:var(--text2);line-height:1.7;margin-bottom:2rem;max-width:600px;}
+  hr.div{border:none;border-top:1px solid var(--border);margin:2rem 0;}
+
+  /* Chain visualization */
+  .chain-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:1.5rem;margin:1.5rem 0;overflow-x:auto;}
+  .chain{display:flex;align-items:stretch;gap:0;min-width:520px;}
+  .chain-node{flex:1;position:relative;}
+  .chain-node-inner{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:0.8rem 0.9rem;height:100%;}
+  .chain-node-inner .cn-tag{font-family:var(--mono);font-size:9px;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:5px;}
+  .chain-node-inner .cn-text{font-size:12px;color:var(--text2);line-height:1.5;}
+  .chain-arrow{display:flex;align-items:center;padding:0 8px;color:var(--text3);font-size:16px;flex-shrink:0;}
+  .cn-q .cn-tag{color:var(--purple);}
+  .cn-q .chain-node-inner{border-color:rgba(167,139,250,0.25);background:var(--purple-dim);}
+  .cn-s .cn-tag{color:var(--accent);}
+  .cn-s .chain-node-inner{border-color:rgba(56,189,248,0.25);background:var(--accent-dim);}
+  .cn-a .cn-tag{color:var(--teal);}
+  .cn-a .chain-node-inner{border-color:rgba(45,212,191,0.25);background:var(--teal-dim);}
+
+  /* Comparison grid */
+  .cmp-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1.5rem 0;}
+  @media(max-width:580px){.cmp-grid{grid-template-columns:1fr;}}
+  .cmp-card{border-radius:var(--r2);border:1px solid var(--border);overflow:hidden;}
+  .cmp-head{padding:0.65rem 1rem;background:var(--bg3);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;}
+  .cmp-dot{width:7px;height:7px;border-radius:50%;}
+  .cmp-head span{font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);}
+  .cmp-body{padding:1rem 1.1rem;background:var(--bg2);}
+  .cmp-body pre{font-family:var(--mono);font-size:11.5px;color:var(--text2);white-space:pre-wrap;line-height:1.65;}
+  .hl{color:var(--accent);}
+  .hl2{color:var(--amber);}
+  .hl3{color:var(--teal);}
+  .hl4{color:var(--purple);}
+  .cm{color:var(--text3);font-style:italic;}
+
+  /* Steps */
+  .step-tl{position:relative;margin:1.5rem 0;}
+  .step-tl::before{content:'';position:absolute;left:19px;top:0;bottom:0;width:1px;background:var(--border2);}
+  .step-item{display:flex;gap:1.25rem;margin-bottom:1.5rem;cursor:pointer;position:relative;}
+  .step-num{width:38px;height:38px;border-radius:50%;border:1px solid var(--border2);background:var(--bg2);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;color:var(--text3);flex-shrink:0;transition:all 0.25s;z-index:1;}
+  .step-item.active .step-num{background:var(--accent-dim);border-color:var(--accent);color:var(--accent);}
+  .step-content{padding-top:6px;flex:1;}
+  .step-content h3{font-size:14px;font-weight:500;color:var(--text);margin-bottom:4px;}
+  .step-content p{font-size:13px;color:var(--text2);line-height:1.6;}
+  .step-detail{display:none;margin-top:0.75rem;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:1rem;font-family:var(--mono);font-size:12px;color:var(--text2);line-height:1.6;white-space:pre-wrap;}
+  .step-item.active .step-detail{display:block;}
+  .ca{color:var(--accent);}
+  .ct{color:var(--teal);}
+  .cp{color:var(--purple);}
+  .cg{color:var(--green);}
+  .cam{color:var(--amber);}
+  .cc{color:var(--coral);}
+
+  /* Types grid */
+  .type-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin:1.5rem 0;}
+  .type-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem;cursor:pointer;transition:border-color 0.2s,background 0.2s;}
+  .type-card:hover{border-color:var(--border2);background:var(--bg3);}
+  .type-card.sel{border-color:var(--accent);background:var(--accent-dim2);}
+  .type-card .vt{font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.4rem;}
+  .type-card h3{font-size:13px;font-weight:500;color:var(--text);margin-bottom:0.3rem;}
+  .type-card p{font-size:12px;color:var(--text2);line-height:1.5;}
+  .type-detail{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:1.5rem;margin-top:1rem;display:none;}
+  .type-detail.show{display:block;}
+  .type-detail h4{font-size:13px;font-weight:500;margin-bottom:0.5rem;color:var(--text);}
+  .type-detail p{font-size:13px;color:var(--text2);line-height:1.65;margin-bottom:1rem;}
+  .code-block{background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:1rem 1.25rem;font-family:var(--mono);font-size:12px;color:var(--text2);white-space:pre-wrap;line-height:1.6;}
+  .ck{color:var(--purple);}
+  .cv{color:var(--accent);}
+  .cs{color:var(--amber);}
+  .cco{color:var(--text3);font-style:italic;}
+
+  /* Compare table */
+  .tbl{width:100%;border-collapse:collapse;margin:1.5rem 0;font-size:13px;}
+  .tbl th{font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);padding:0.6rem 1rem;text-align:left;border-bottom:1px solid var(--border2);background:var(--bg2);}
+  .tbl td{padding:0.75rem 1rem;border-bottom:1px solid var(--border);color:var(--text2);vertical-align:top;}
+  .tbl tr:last-child td{border-bottom:none;}
+  .tbl td:first-child{color:var(--text);font-weight:500;}
+  .good{color:var(--teal);font-size:11px;}
+  .bad{color:var(--coral);font-size:11px;}
+  .mid{color:var(--amber);font-size:11px;}
+  .pill{display:inline-block;font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:999px;letter-spacing:0.05em;margin-right:4px;}
+  .pill-blue{background:var(--accent-dim);color:var(--accent);border:1px solid rgba(56,189,248,0.2);}
+  .pill-coral{background:var(--coral-dim);color:var(--coral);border:1px solid rgba(248,113,113,0.2);}
+  .adv-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1.5rem 0;}
+  @media(max-width:560px){.adv-grid{grid-template-columns:1fr;}}
+  .adv-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem;}
+  .adv-card .card-title{font-family:var(--mono);font-size:10px;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:0.75rem;}
+  .adv-card p{font-size:13px;color:var(--text2);line-height:1.6;margin-bottom:0.5rem;}
+  .footer{max-width:900px;margin:0 auto;padding:1.5rem 2.5rem;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+  .footer p{font-family:var(--mono);font-size:11px;color:var(--text3);}
+</style>
+</head>
+<body>
+<div class="hero">
+  <div class="hero-tag">Prompt engineering technique</div>
+  <h1>Chain of <em>Thought</em></h1>
+  <p>Eliciting step-by-step reasoning from a language model by prompting it to show its work before arriving at a final answer — dramatically improving performance on complex multi-step tasks.</p>
+</div>
+
+<div class="nav">
+  <button class="nav-btn active" onclick="showTab('concept')">Concept</button>
+  <button class="nav-btn" onclick="showTab('steps')">How it works</button>
+  <button class="nav-btn" onclick="showTab('types')">Variants</button>
+  <button class="nav-btn" onclick="showTab('compare')">vs other methods</button>
+</div>
+
+<main>
+
+<!-- TAB 1: CONCEPT -->
+<div class="panel active" id="tab-concept">
+  <div class="section-label">The core idea</div>
+  <h2>Reasoning before answering</h2>
+  <p class="lead">Standard prompting asks the model to jump directly to an answer. Chain of Thought asks it to decompose the problem into intermediate steps — mimicking how humans solve hard problems by working through them explicitly.</p>
+
+  <div class="chain-wrap">
+    <div style="font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);margin-bottom:1.25rem">Standard vs chain-of-thought response</div>
+    <div style="font-family:var(--mono);font-size:10px;color:var(--text3);margin-bottom:0.5rem;letter-spacing:0.06em">WITHOUT CoT</div>
+    <div class="chain" style="margin-bottom:1.5rem">
+      <div class="chain-node cn-q"><div class="chain-node-inner"><div class="cn-tag">Question</div><div class="cn-text">Roger has 5 balls. He buys 2 cans of 3 balls each. How many balls does he have?</div></div></div>
+      <div class="chain-arrow">→</div>
+      <div class="chain-node cn-a" style="flex:0.4"><div class="chain-node-inner" style="border-color:rgba(248,113,113,0.25);background:var(--coral-dim)"><div class="cn-tag" style="color:var(--coral)">Answer (wrong)</div><div class="cn-text" style="color:var(--coral)">5</div></div></div>
+    </div>
+    <div style="font-family:var(--mono);font-size:10px;color:var(--text3);margin-bottom:0.5rem;letter-spacing:0.06em">WITH CoT</div>
+    <div class="chain">
+      <div class="chain-node cn-q"><div class="chain-node-inner"><div class="cn-tag">Question</div><div class="cn-text">Roger has 5 balls. He buys 2 cans of 3 balls each. How many balls does he have?</div></div></div>
+      <div class="chain-arrow">→</div>
+      <div class="chain-node cn-s"><div class="chain-node-inner"><div class="cn-tag">Step 1</div><div class="cn-text">Roger starts with 5 balls.</div></div></div>
+      <div class="chain-arrow">→</div>
+      <div class="chain-node cn-s"><div class="chain-node-inner"><div class="cn-tag">Step 2</div><div class="cn-text">2 cans × 3 balls = 6 new balls.</div></div></div>
+      <div class="chain-arrow">→</div>
+      <div class="chain-node cn-s"><div class="chain-node-inner"><div class="cn-tag">Step 3</div><div class="cn-text">5 + 6 = 11 total.</div></div></div>
+      <div class="chain-arrow">→</div>
+      <div class="chain-node cn-a" style="flex:0.4"><div class="chain-node-inner"><div class="cn-tag">Answer</div><div class="cn-text">11</div></div></div>
+    </div>
+  </div>
+
+  <hr class="div">
+
+  <div class="section-label">Side-by-side prompts</div>
+  <h2>What changes in the prompt</h2>
+  <div class="cmp-grid">
+    <div class="cmp-card">
+      <div class="cmp-head"><div class="cmp-dot" style="background:var(--coral)"></div><span>Standard prompt</span></div>
+      <div class="cmp-body"><pre>Q: Roger has 5 balls. He buys 2 cans of 3 balls each. How many balls does he have?
+
+A:</pre></div>
+    </div>
+    <div class="cmp-card">
+      <div class="cmp-head"><div class="cmp-dot" style="background:var(--accent)"></div><span>Chain-of-thought prompt</span></div>
+      <div class="cmp-body"><pre>Q: Roger has 5 balls. He buys 2 cans of 3 balls each. How many balls does he have?
+
+A: <span class="hl">Let's think step by step.</span>
+<span class="hl">Roger starts with 5 balls.</span>
+<span class="hl">2 cans × 3 = 6 new balls.</span>
+<span class="hl">5 + 6 = 11.</span>
+The answer is <span class="hl">11</span>.</pre></div>
+    </div>
+  </div>
+
+  <p style="font-size:13px;color:var(--text2);line-height:1.65;max-width:600px;">The only change is adding intermediate reasoning steps in the model's response. In few-shot CoT, you provide worked examples that demonstrate this style. In zero-shot CoT, you simply append <code style="font-family:var(--mono);font-size:12px;background:var(--bg3);padding:1px 5px;border-radius:4px;color:var(--accent)">"Let's think step by step."</code></p>
+</div>
+
+<!-- TAB 2: HOW IT WORKS -->
+<div class="panel" id="tab-steps">
+  <div class="section-label">Mechanics</div>
+  <h2>What happens at inference time</h2>
+  <p class="lead">Click each step to see the exact tokens that flow through the model.</p>
+
+  <div class="step-tl">
+    <div class="step-item active" onclick="toggleStep(this)">
+      <div class="step-num">1</div>
+      <div class="step-content">
+        <h3>Question is received</h3>
+        <p>The prompt contains the question and optionally a few worked examples that demonstrate step-by-step reasoning.</p>
+        <div class="step-detail"><span class="ca">USER PROMPT (few-shot CoT):</span>
+
+Q: There are 15 trees in the grove. After today, there will be 21. How many trees were planted?
+A: <span class="ct">We start with 15 trees. After planting, there are 21. 21 - 15 = 6. The answer is 6.</span>
+
+Q: If there are 3 cars in the parking lot and 2 more arrive, how many cars are there?
+A: <span class="ct">There are 3 cars already. 2 more arrive. 3 + 2 = 5. The answer is 5.</span>
+
+Q: Roger has 5 balls. He buys 2 cans of 3 balls each. How many balls does he have now?
+A:</div>
+      </div>
+    </div>
+    <div class="step-item" onclick="toggleStep(this)">
+      <div class="step-num">2</div>
+      <div class="step-content">
+        <h3>Model generates intermediate steps</h3>
+        <p>The model continues the pattern from the examples, producing a chain of reasoning tokens before the final answer.</p>
+        <div class="step-detail"><span class="cp">MODEL OUTPUT (reasoning chain):</span>
+
+<span class="ct">Roger starts with 5 balls.</span>
+<span class="ct">He buys 2 cans of tennis balls.</span>
+<span class="ct">There are 3 balls per can.</span>
+<span class="ct">2 × 3 = 6 new balls.</span>
+<span class="ct">Total: 5 + 6 = 11 balls.</span>
+<span class="ca">The answer is 11.</span>
+
+<span class="cam">// Each step is a regular forward pass through the model.
+// The reasoning tokens are generated autoregressively —
+// each step conditions on all previous steps.
+// No special architecture change is needed.</span></div>
+      </div>
+    </div>
+    <div class="step-item" onclick="toggleStep(this)">
+      <div class="step-num">3</div>
+      <div class="step-content">
+        <h3>Final answer is extracted</h3>
+        <p>The answer typically appears at the end of the reasoning chain, often after a trigger phrase like "The answer is".</p>
+        <div class="step-detail"><span class="ca">EXTRACTION PATTERN:</span>
+
+<span class="cco">// Method 1: regex on trigger phrase</span>
+answer = re.search(r"[Tt]he answer is (.+)", output).group(1)
+<span class="ct">→ "11"</span>
+
+<span class="cco">// Method 2: take last line of output</span>
+answer = output.strip().split("\n")[-1]
+
+<span class="cco">// Method 3: self-consistency (majority vote across k chains)</span>
+answers = [run_chain() for _ in range(k)]
+answer = Counter(answers).most_common(1)[0][0]
+<span class="cam">→ More robust to single-chain errors</span></div>
+      </div>
+    </div>
+    <div class="step-item" onclick="toggleStep(this)">
+      <div class="step-num">4</div>
+      <div class="step-content">
+        <h3>Why it works — the scaling insight</h3>
+        <p>CoT is an emergent ability that appears only in models above ~100B parameters. Smaller models fail to benefit.</p>
+        <div class="step-detail"><span class="cam">EMERGENT ABILITY (Wei et al., 2022):</span>
+
+Model size     Standard acc.    CoT acc.
+─────────────────────────────────────────
+ 8B  params    52%              51%    <span class="cc">← CoT does not help</span>
+35B  params    57%              60%    <span class="cam">← small gain</span>
+62B  params    59%              68%    <span class="ct">← meaningful gain</span>
+540B params    64%              83%    <span class="ct">← dramatic gain</span>
+
+<span class="cco">// Hypothesis: CoT decomposes hard problems into subproblems,
+// each of which is within the model's competence.
+// Smaller models can't execute individual steps reliably
+// so the chain doesn't compound correctly.</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 3: VARIANTS -->
+<div class="panel" id="tab-types">
+  <div class="section-label">Taxonomy</div>
+  <h2>CoT variants</h2>
+  <p class="lead">Chain of Thought has spawned a family of related techniques. Select one to see its prompt structure.</p>
+
+  <div class="type-grid">
+    <div class="type-card sel" onclick="selType(this,'std')">
+      <div class="vt" style="color:var(--accent)">Zero-shot CoT</div>
+      <h3>Single trigger phrase</h3>
+      <p>Append "Let's think step by step" — no examples needed.</p>
+    </div>
+    <div class="type-card" onclick="selType(this,'few')">
+      <div class="vt" style="color:var(--teal)">Few-shot CoT</div>
+      <h3>Worked examples</h3>
+      <p>Provide 2–8 solved examples that demonstrate the reasoning style.</p>
+    </div>
+    <div class="type-card" onclick="selType(this,'sc')">
+      <div class="vt" style="color:var(--purple)">Self-consistency</div>
+      <h3>Majority vote</h3>
+      <p>Sample k chains and take the most frequent final answer.</p>
+    </div>
+    <div class="type-card" onclick="selType(this,'least')">
+      <div class="vt" style="color:var(--amber)">Least-to-most</div>
+      <h3>Sub-problem decomposition</h3>
+      <p>Explicitly break complex questions into simpler sub-questions first.</p>
+    </div>
+  </div>
+
+  <div class="type-detail show" id="td-std">
+    <h4>Zero-shot Chain of Thought</h4>
+    <p>The simplest variant. You don't need any worked examples — just append a reasoning trigger to the end of your question. Discovered by Kojima et al. (2022), who found that "Let's think step by step" unlocks multi-step reasoning without any few-shot demonstrations.</p>
+    <div class="code-block"><span class="ck">SYSTEM:</span> <span class="cs">"You are a helpful assistant."</span>
+
+<span class="ck">USER:</span> <span class="cs">"""
+A store sells apples for $0.50 each and oranges for $0.75 each.
+Alice buys 4 apples and 3 oranges. How much does she spend?
+
+Let's think step by step.
+"""</span>
+
+<span class="cco"># MODEL GENERATES:</span>
+<span class="cv">Step 1: Cost of apples = 4 × $0.50 = $2.00
+Step 2: Cost of oranges = 3 × $0.75 = $2.25
+Step 3: Total = $2.00 + $2.25 = $4.25
+The answer is $4.25</span></div>
+  </div>
+
+  <div class="type-detail" id="td-few">
+    <h4>Few-shot Chain of Thought</h4>
+    <p>Provide a small number of worked examples that show both the question and a step-by-step solution. The model learns the reasoning format from the demonstrations and applies it to new questions. Generally more accurate than zero-shot CoT, especially for domain-specific tasks.</p>
+    <div class="code-block"><span class="ck">PROMPT:</span>
+<span class="cco"># Example 1</span>
+Q: <span class="cs">"Lisa has $30. She buys a book for $12 and a pen for $3. How much is left?"</span>
+A: <span class="cv">Lisa starts with $30. Book costs $12, pen costs $3. Total spent: 12+3=$15. Remaining: 30-15=$15. The answer is $15.</span>
+
+<span class="cco"># Example 2</span>
+Q: <span class="cs">"A train travels 60 mph for 2.5 hours. How far does it travel?"</span>
+A: <span class="cv">Distance = speed × time = 60 × 2.5 = 150 miles. The answer is 150 miles.</span>
+
+<span class="cco"># New question</span>
+Q: <span class="cs">"Tom earns $15/hr. He works 8 hours on Monday and 6 hours on Tuesday. How much does he earn?"</span>
+A: <span class="cco"># Model continues the pattern...</span></div>
+  </div>
+
+  <div class="type-detail" id="td-sc">
+    <h4>Self-consistency (Wang et al., 2022)</h4>
+    <p>Instead of greedily decoding one chain, sample k diverse reasoning chains with temperature > 0, then take a majority vote over the final answers. This reduces variance introduced by any single reasoning path and reliably improves accuracy by 5–15% over single-chain CoT.</p>
+    <div class="code-block"><span class="ck">import</span> <span class="cv">openai</span>, <span class="cv">collections</span>
+
+<span class="ck">def</span> <span class="cv">self_consistent_cot</span>(question, k=<span class="cv">10</span>):
+    prompt = question + <span class="cs">"\n\nLet's think step by step."</span>
+    answers = []
+    <span class="ck">for</span> _ <span class="ck">in</span> range(k):
+        resp = openai.chat.completions.create(
+            model=<span class="cs">"gpt-4"</span>,
+            messages=[{<span class="cs">"role"</span>:<span class="cs">"user"</span>,<span class="cs">"content"</span>:prompt}],
+            temperature=<span class="cv">0.7</span>  <span class="cco"># diversity is essential</span>
+        )
+        answer = extract_answer(resp.choices[<span class="cv">0</span>].message.content)
+        answers.append(answer)
+    <span class="ck">return</span> collections.Counter(answers).most_common(<span class="cv">1</span>)[<span class="cv">0</span>][<span class="cv">0</span>]</div>
+  </div>
+
+  <div class="type-detail" id="td-least">
+    <h4>Least-to-most prompting (Zhou et al., 2022)</h4>
+    <p>First ask the model to decompose the problem into simpler sub-problems, then solve each sub-problem in sequence, passing the answer forward. Particularly powerful for multi-step compositional tasks that require building up knowledge incrementally.</p>
+    <div class="code-block"><span class="cco"># Phase 1 — Decompose</span>
+<span class="ck">USER:</span> <span class="cs">"""To solve: 'Amy has 5 red balls and 2 green balls. Each ball costs $1.50 for red and $2.00 for green. How much does she spend buying 3 of each?', what sub-questions need to be answered first?"""</span>
+
+<span class="cv">MODEL: "1. How much do 3 red balls cost?
+        2. How much do 3 green balls cost?
+        3. What is the total cost?"</span>
+
+<span class="cco"># Phase 2 — Solve in order</span>
+<span class="ck">USER:</span> <span class="cs">"1. How much do 3 red balls cost? ($1.50 each)"</span>
+<span class="cv">MODEL: "3 × $1.50 = $4.50"</span>
+
+<span class="ck">USER:</span> <span class="cs">"2. How much do 3 green balls cost? ($2.00 each)"</span>
+<span class="cv">MODEL: "3 × $2.00 = $6.00"</span>
+
+<span class="ck">USER:</span> <span class="cs">"3. Total cost given red=$4.50, green=$6.00?"</span>
+<span class="cv">MODEL: "$4.50 + $6.00 = $10.50"</span></div>
+  </div>
+</div>
+
+<!-- TAB 4: COMPARE -->
+<div class="panel" id="tab-compare">
+  <div class="section-label">Landscape</div>
+  <h2>How CoT fits in</h2>
+  <p class="lead">Chain of Thought is the foundation that most advanced prompting techniques build on.</p>
+
+  <table class="tbl">
+    <thead>
+      <tr><th>Method</th><th>Reasoning style</th><th>Branches?</th><th>Backtrack?</th><th>Best for</th></tr>
+    </thead>
+    <tbody>
+      <tr><td style="color:var(--accent)">Chain of Thought</td><td>Single linear chain of steps</td><td class="bad">No</td><td class="bad">No</td><td>Arithmetic, logic, QA</td></tr>
+      <tr><td>Tree of Thought</td><td>Tree: branches + pruning</td><td class="good">Yes</td><td class="good">Yes (prune)</td><td>Planning, puzzles, search</td></tr>
+      <tr><td>Graph of Thought</td><td>Graph: branches + merging</td><td class="good">Yes</td><td class="good">Yes (cross-link)</td><td>Multi-constraint problems</td></tr>
+      <tr><td>Self-consistency</td><td>k independent CoT chains, vote</td><td class="mid">Parallel</td><td class="bad">No</td><td>Any CoT task, more robust</td></tr>
+      <tr><td>ReAct</td><td>Chain interleaved with tool calls</td><td class="bad">No</td><td class="bad">No</td><td>Tasks needing external info</td></tr>
+      <tr><td>Meta prompting</td><td>LLM optimises the prompt itself</td><td class="mid">Outer loop</td><td class="mid">Via iteration</td><td>Automated prompt design</td></tr>
+    </tbody>
+  </table>
+
+  <hr class="div">
+  <div class="section-label">Tradeoffs</div>
+  <h2>Strengths &amp; limitations</h2>
+  <div class="adv-grid">
+    <div class="adv-card" style="border-color:rgba(56,189,248,0.2)">
+      <div class="card-title" style="color:var(--accent)">Strengths</div>
+      <p><span class="pill pill-blue">Simple</span> A single phrase unlocks reasoning in zero-shot mode.</p>
+      <p><span class="pill pill-blue">Interpretable</span> The reasoning chain is human-readable and auditable.</p>
+      <p><span class="pill pill-blue">No training</span> Works at inference time with any frozen model.</p>
+      <p><span class="pill pill-blue">Composable</span> Foundation for ToT, GoT, Self-consistency, ReAct.</p>
+    </div>
+    <div class="adv-card" style="border-color:rgba(248,113,113,0.2)">
+      <div class="card-title" style="color:var(--coral)">Limitations</div>
+      <p><span class="pill pill-coral">Linear</span> Cannot backtrack if an early step is wrong.</p>
+      <p><span class="pill pill-coral">Emergent</span> Only helps models above ~100B parameters.</p>
+      <p><span class="pill pill-coral">Cost</span> Reasoning tokens cost tokens — longer = more expensive.</p>
+      <p><span class="pill pill-coral">Fabrication</span> Plausible-sounding but wrong steps still lead to wrong answers.</p>
+    </div>
+  </div>
+</div>
+
+</main>
+<div class="footer">
+  <p>chain_of_thought_explainer.html</p>
+  <p>Interactive visual · standalone HTML · no dependencies</p>
+</div>
+
+<script>
+function showTab(id){
+  ['concept','steps','types','compare'].forEach((t,i)=>{
+    document.querySelectorAll('.nav-btn')[i].classList.toggle('active',t===id);
+    document.getElementById('tab-'+t).classList.toggle('active',t===id);
+  });
+}
+function toggleStep(el){
+  const was=el.classList.contains('active');
+  document.querySelectorAll('.step-item').forEach(s=>s.classList.remove('active'));
+  if(!was)el.classList.add('active');
+}
+function selType(el,id){
+  document.querySelectorAll('.type-card').forEach(c=>c.classList.remove('sel'));
+  document.querySelectorAll('.type-detail').forEach(d=>d.classList.remove('show'));
+  el.classList.add('sel');
+  document.getElementById('td-'+id).classList.add('show');
+}
+</script>
+</body>
+</html>

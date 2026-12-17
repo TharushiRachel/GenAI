@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tree of Thought — Interactive Explainer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:wght@300;400;500&family=DM+Serif+Display:ital@0;1&display=swap');
+  :root {
+    --bg:#0e0d12;--bg2:#141320;--bg3:#1b1a28;--bg4:#222030;
+    --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+    --text:#e8e4f4;--text2:#8a86a0;--text3:#4a4660;
+    --accent:#a78bfa;--accent2:#7c3aed;--accent-dim:rgba(167,139,250,0.1);--accent-dim2:rgba(167,139,250,0.05);
+    --teal:#2dd4bf;--teal-dim:rgba(45,212,191,0.1);
+    --green:#4ade80;--green-dim:rgba(74,222,128,0.1);
+    --amber:#fbbf24;--amber-dim:rgba(251,191,36,0.1);
+    --coral:#f87171;--coral-dim:rgba(248,113,113,0.1);
+    --blue:#60a5fa;--blue-dim:rgba(96,165,250,0.1);
+    --r:8px;--r2:12px;
+    --mono:'DM Mono',monospace;--sans:'DM Sans',sans-serif;--serif:'DM Serif Display',serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.65;min-height:100vh;}
+  .hero{padding:3rem 2.5rem 2rem;border-bottom:1px solid var(--border);max-width:900px;margin:0 auto;}
+  .hero-tag{font-family:var(--mono);font-size:11px;letter-spacing:0.12em;color:var(--accent);text-transform:uppercase;margin-bottom:0.75rem;}
+  .hero h1{font-family:var(--serif);font-size:clamp(2rem,5vw,3rem);font-weight:400;line-height:1.15;margin-bottom:1rem;}
+  .hero h1 em{font-style:italic;color:var(--accent);}
+  .hero p{font-size:15px;color:var(--text2);max-width:560px;line-height:1.7;}
+  .nav{position:sticky;top:0;z-index:100;background:rgba(14,13,18,0.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:0 2.5rem;max-width:900px;margin:0 auto;display:flex;gap:0;}
+  .nav-btn{font-family:var(--mono);font-size:11px;letter-spacing:0.06em;padding:0.9rem 1.25rem;border:none;background:none;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;transition:all 0.2s;text-transform:uppercase;white-space:nowrap;}
+  .nav-btn:hover{color:var(--text2);}
+  .nav-btn.active{color:var(--accent);border-bottom-color:var(--accent);}
+  main{max-width:900px;margin:0 auto;}
+  .panel{display:none;padding:2.5rem;}
+  .panel.active{display:block;animation:fadeUp 0.3s ease;}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  .section-label{font-family:var(--mono);font-size:10px;letter-spacing:0.14em;color:var(--text3);text-transform:uppercase;margin-bottom:0.5rem;}
+  h2{font-family:var(--serif);font-size:1.6rem;font-weight:400;color:var(--text);margin-bottom:0.75rem;}
+  .lead{font-size:14px;color:var(--text2);line-height:1.7;margin-bottom:2rem;max-width:600px;}
+  hr.div{border:none;border-top:1px solid var(--border);margin:2rem 0;}
+
+  /* Tree SVG wrapper */
+  .tree-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:1.5rem;margin:1.5rem 0;overflow-x:auto;}
+
+  /* Steps */
+  .step-tl{position:relative;margin:1.5rem 0;}
+  .step-tl::before{content:'';position:absolute;left:19px;top:0;bottom:0;width:1px;background:var(--border2);}
+  .step-item{display:flex;gap:1.25rem;margin-bottom:1.5rem;cursor:pointer;position:relative;}
+  .step-num{width:38px;height:38px;border-radius:50%;border:1px solid var(--border2);background:var(--bg2);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;color:var(--text3);flex-shrink:0;transition:all 0.25s;z-index:1;}
+  .step-item.active .step-num{background:var(--accent-dim);border-color:var(--accent);color:var(--accent);}
+  .step-content{padding-top:6px;flex:1;}
+  .step-content h3{font-size:14px;font-weight:500;color:var(--text);margin-bottom:4px;}
+  .step-content p{font-size:13px;color:var(--text2);line-height:1.6;}
+  .step-detail{display:none;margin-top:0.75rem;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:1rem;font-family:var(--mono);font-size:12px;color:var(--text2);line-height:1.6;white-space:pre-wrap;}
+  .step-item.active .step-detail{display:block;}
+  .ca{color:var(--accent);}
+  .ct{color:var(--teal);}
+  .cg{color:var(--green);}
+  .cam{color:var(--amber);}
+  .cc{color:var(--coral);}
+  .cb{color:var(--blue);}
+  .cco{color:var(--text3);font-style:italic;}
+
+  /* Variant cards */
+  .type-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin:1.5rem 0;}
+  .type-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem;cursor:pointer;transition:border-color 0.2s,background 0.2s;}
+  .type-card:hover{border-color:var(--border2);background:var(--bg3);}
+  .type-card.sel{border-color:var(--accent);background:var(--accent-dim2);}
+  .type-card .vt{font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.4rem;}
+  .type-card h3{font-size:13px;font-weight:500;color:var(--text);margin-bottom:0.3rem;}
+  .type-card p{font-size:12px;color:var(--text2);line-height:1.5;}
+  .type-detail{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:1.5rem;margin-top:1rem;display:none;}
+  .type-detail.show{display:block;}
+  .type-detail h4{font-size:13px;font-weight:500;margin-bottom:0.5rem;color:var(--text);}
+  .type-detail p{font-size:13px;color:var(--text2);line-height:1.65;margin-bottom:1rem;}
+  .code-block{background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:1rem 1.25rem;font-family:var(--mono);font-size:12px;color:var(--text2);white-space:pre-wrap;line-height:1.6;}
+  .ck{color:var(--accent);}
+  .cv{color:var(--green);}
+  .cs{color:var(--amber);}
+  .cco2{color:var(--text3);font-style:italic;}
+
+  /* Compare */
+  .tbl{width:100%;border-collapse:collapse;margin:1.5rem 0;font-size:13px;}
+  .tbl th{font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);padding:0.6rem 1rem;text-align:left;border-bottom:1px solid var(--border2);background:var(--bg2);}
+  .tbl td{padding:0.75rem 1rem;border-bottom:1px solid var(--border);color:var(--text2);vertical-align:top;}
+  .tbl tr:last-child td{border-bottom:none;}
+  .tbl td:first-child{color:var(--text);font-weight:500;}
+  .good{color:var(--teal);font-size:11px;}
+  .bad{color:var(--coral);font-size:11px;}
+  .mid{color:var(--amber);font-size:11px;}
+  .adv-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1.5rem 0;}
+  @media(max-width:560px){.adv-grid{grid-template-columns:1fr;}}
+  .adv-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem;}
+  .adv-card .card-title{font-family:var(--mono);font-size:10px;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:0.75rem;}
+  .adv-card p{font-size:13px;color:var(--text2);line-height:1.6;margin-bottom:0.5rem;}
+  .pill{display:inline-block;font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:999px;letter-spacing:0.05em;margin-right:4px;}
+  .pill-p{background:var(--accent-dim);color:var(--accent);border:1px solid rgba(167,139,250,0.2);}
+  .pill-c{background:var(--coral-dim);color:var(--coral);border:1px solid rgba(248,113,113,0.2);}
+  .footer{max-width:900px;margin:0 auto;padding:1.5rem 2.5rem;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+  .footer p{font-family:var(--mono);font-size:11px;color:var(--text3);}
+  .score-badge{display:inline-block;font-family:var(--mono);font-size:10px;padding:1px 7px;border-radius:999px;vertical-align:middle;margin-left:4px;}
+</style>
+</head>
+<body>
+<div class="hero">
+  <div class="hero-tag">Prompt engineering technique</div>
+  <h1>Tree of <em>Thoughts</em></h1>
+  <p>Generalising Chain of Thought by allowing a model to explore multiple reasoning paths in parallel, evaluate each branch with a heuristic, and prune weak paths — turning inference into a deliberate tree search.</p>
+</div>
+
+<div class="nav">
+  <button class="nav-btn active" onclick="showTab('concept')">Concept</button>
+  <button class="nav-btn" onclick="showTab('steps')">How it works</button>
+  <button class="nav-btn" onclick="showTab('types')">Search strategies</button>
+  <button class="nav-btn" onclick="showTab('compare')">vs other methods</button>
+</div>
+
+<main>
+
+<!-- TAB 1: CONCEPT -->
+<div class="panel active" id="tab-concept">
+  <div class="section-label">The core idea</div>
+  <h2>Deliberate search through thought space</h2>
+  <p class="lead">Chain of Thought commits to a single reasoning path. Tree of Thoughts treats each intermediate step as a node in a search tree — generating multiple candidate continuations, scoring them, and pruning the weakest before diving deeper.</p>
+
+  <div class="tree-wrap">
+    <div style="font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);margin-bottom:1.25rem">ToT tree — solving "What is the best way to learn ML?"</div>
+    <svg width="100%" viewBox="0 0 760 340" style="overflow:visible">
+      <defs>
+        <marker id="arrt" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="#4a4660" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+        <marker id="arrtg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+      </defs>
+      <!-- Root -->
+      <rect x="290" y="10" width="180" height="44" rx="8" fill="rgba(167,139,250,0.12)" stroke="#a78bfa" stroke-width="1.2"/>
+      <text x="380" y="28" text-anchor="middle" font-size="11" font-weight="500" fill="#c4b5fd" font-family="DM Mono,monospace">Root problem</text>
+      <text x="380" y="43" text-anchor="middle" font-size="10" fill="#8b7fd4" font-family="DM Mono,monospace">Learn ML effectively</text>
+      <!-- L1 edges -->
+      <line x1="340" y1="54" x2="130" y2="118" stroke="#4a4660" stroke-width="1" marker-end="url(#arrt)"/>
+      <line x1="380" y1="54" x2="380" y2="118" stroke="#4a4660" stroke-width="1" marker-end="url(#arrt)"/>
+      <line x1="420" y1="54" x2="620" y2="118" stroke="#4a4660" stroke-width="1" marker-end="url(#arrt)"/>
+      <!-- L1 nodes -->
+      <rect x="50" y="118" width="160" height="44" rx="8" fill="rgba(45,212,191,0.08)" stroke="#2dd4bf" stroke-width="1"/>
+      <text x="130" y="136" text-anchor="middle" font-size="10" font-weight="500" fill="#5eead4" font-family="DM Mono,monospace">Online courses</text>
+      <text x="130" y="150" text-anchor="middle" font-size="9" fill="#2dd4bf" font-family="DM Mono,monospace">structured path</text>
+      <rect x="300" y="118" width="160" height="44" rx="8" fill="rgba(45,212,191,0.08)" stroke="#2dd4bf" stroke-width="1"/>
+      <text x="380" y="136" text-anchor="middle" font-size="10" font-weight="500" fill="#5eead4" font-family="DM Mono,monospace">Project-first</text>
+      <text x="380" y="150" text-anchor="middle" font-size="9" fill="#2dd4bf" font-family="DM Mono,monospace">hands-on learning</text>
+      <rect x="540" y="118" width="160" height="44" rx="8" fill="rgba(45,212,191,0.08)" stroke="#2dd4bf" stroke-width="1"/>
+      <text x="620" y="136" text-anchor="middle" font-size="10" font-weight="500" fill="#5eead4" font-family="DM Mono,monospace">Theory books</text>
+      <text x="620" y="150" text-anchor="middle" font-size="9" fill="#2dd4bf" font-family="DM Mono,monospace">deep foundations</text>
+      <!-- L2 edges (from Online courses) -->
+      <line x1="100" y1="162" x2="70" y2="224" stroke="#4a4660" stroke-width="1" marker-end="url(#arrt)"/>
+      <line x1="155" y1="162" x2="190" y2="224" stroke="#4a4660" stroke-width="1" marker-end="url(#arrt)"/>
+      <!-- L2 edges (from Project-first) -->
+      <line x1="355" y1="162" x2="320" y2="224" stroke="#4a4660" stroke-width="1" marker-end="url(#arrt)"/>
+      <line x1="405" y1="162" x2="450" y2="224" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrtg)"/>
+      <!-- L2 edges (from Theory books — pruned) -->
+      <line x1="595" y1="162" x2="560" y2="224" stroke="#4a4660" stroke-width="0.7" stroke-dasharray="4 3" marker-end="url(#arrt)" opacity="0.4"/>
+      <line x1="645" y1="162" x2="685" y2="224" stroke="#4a4660" stroke-width="0.7" stroke-dasharray="4 3" marker-end="url(#arrt)" opacity="0.4"/>
+      <!-- L2 nodes -->
+      <rect x="30" y="224" width="100" height="40" rx="7" fill="rgba(74,222,128,0.08)" stroke="#4ade80" stroke-width="1"/>
+      <text x="80" y="241" text-anchor="middle" font-size="10" fill="#86efac" font-family="DM Mono,monospace">MOOCs</text>
+      <text x="80" y="254" text-anchor="middle" font-size="9" fill="#4ade80" font-family="DM Mono,monospace">score: 7</text>
+      <rect x="148" y="224" width="100" height="40" rx="7" fill="rgba(74,86,96,0.2)" stroke="#4a5560" stroke-width="1"/>
+      <text x="198" y="241" text-anchor="middle" font-size="10" fill="#6a7a88" font-family="DM Mono,monospace">Bootcamp</text>
+      <text x="198" y="254" text-anchor="middle" font-size="9" fill="#4a5560" font-family="DM Mono,monospace">score: 4 ✗</text>
+      <rect x="278" y="224" width="100" height="40" rx="7" fill="rgba(74,222,128,0.08)" stroke="#4ade80" stroke-width="1"/>
+      <text x="328" y="241" text-anchor="middle" font-size="10" fill="#86efac" font-family="DM Mono,monospace">Kaggle</text>
+      <text x="328" y="254" text-anchor="middle" font-size="9" fill="#4ade80" font-family="DM Mono,monospace">score: 8</text>
+      <!-- BEST node -->
+      <rect x="408" y="224" width="110" height="40" rx="7" fill="rgba(167,139,250,0.15)" stroke="#a78bfa" stroke-width="2"/>
+      <text x="463" y="241" text-anchor="middle" font-size="10" font-weight="500" fill="#c4b5fd" font-family="DM Mono,monospace">Side projects</text>
+      <text x="463" y="254" text-anchor="middle" font-size="9" fill="#a78bfa" font-family="DM Mono,monospace">score: 9 ★ BEST</text>
+      <!-- Pruned nodes -->
+      <rect x="528" y="224" width="90" height="40" rx="7" fill="rgba(74,86,96,0.15)" stroke="#4a5560" stroke-width="1" opacity="0.4"/>
+      <text x="573" y="241" text-anchor="middle" font-size="10" fill="#4a5560" font-family="DM Mono,monospace">Textbooks</text>
+      <text x="573" y="254" text-anchor="middle" font-size="9" fill="#4a5560" font-family="DM Mono,monospace">score: 5 ✗</text>
+      <rect x="644" y="224" width="90" height="40" rx="7" fill="rgba(74,86,96,0.15)" stroke="#4a5560" stroke-width="1" opacity="0.4"/>
+      <text x="689" y="241" text-anchor="middle" font-size="10" fill="#4a5560" font-family="DM Mono,monospace">Papers</text>
+      <text x="689" y="254" text-anchor="middle" font-size="9" fill="#4a5560" font-family="DM Mono,monospace">score: 3 ✗</text>
+      <!-- Best path label -->
+      <text x="380" y="295" text-anchor="middle" font-size="10" fill="#a78bfa" font-family="DM Mono,monospace">Best path: Root → Project-first → Side projects (9/10)</text>
+      <!-- Legend -->
+      <rect x="30" y="310" width="10" height="10" rx="2" fill="rgba(45,212,191,0.2)" stroke="#2dd4bf" stroke-width="1"/>
+      <text x="46" y="320" font-size="9" fill="#8a86a0" font-family="DM Mono,monospace">Active branch</text>
+      <rect x="160" y="310" width="10" height="10" rx="2" fill="rgba(74,222,128,0.1)" stroke="#4ade80" stroke-width="1"/>
+      <text x="176" y="320" font-size="9" fill="#8a86a0" font-family="DM Mono,monospace">Survives pruning</text>
+      <rect x="300" y="310" width="10" height="10" rx="2" fill="rgba(167,139,250,0.15)" stroke="#a78bfa" stroke-width="1.5"/>
+      <text x="316" y="320" font-size="9" fill="#8a86a0" font-family="DM Mono,monospace">Best path</text>
+      <rect x="400" y="310" width="10" height="10" rx="2" fill="rgba(74,86,96,0.2)" stroke="#4a5560" stroke-width="1" opacity="0.5"/>
+      <text x="416" y="320" font-size="9" fill="#8a86a0" font-family="DM Mono,monospace">Pruned (score ≤ 5)</text>
+    </svg>
+  </div>
+
+  <hr class="div">
+
+  <div class="section-label">Key difference from CoT</div>
+  <h2>Linear chain vs branching tree</h2>
+  <p style="font-size:14px;color:var(--text2);line-height:1.7;max-width:600px;margin-bottom:1rem;">In CoT, if step 2 is wrong, the entire chain is wrong — there is no recovery. In ToT, wrong branches are <em>pruned before they go deeper</em>. The tree can explore a dozen directions and only commit to the one that passes the evaluation heuristic.</p>
+  <p style="font-size:14px;color:var(--text2);line-height:1.7;max-width:600px;">The critical restriction: <strong style="color:var(--accent)">branches in a tree never communicate with each other</strong>. A node on branch A has no knowledge of what branch B discovered. This is both a structural simplicity (easy to implement) and a fundamental limitation (cross-branch insights are lost).</p>
+</div>
+
+<!-- TAB 2: HOW IT WORKS -->
+<div class="panel" id="tab-steps">
+  <div class="section-label">The algorithm</div>
+  <h2>Four phases of ToT</h2>
+  <p class="lead">Click each phase to see the exact prompts used.</p>
+
+  <div class="step-tl">
+    <div class="step-item active" onclick="toggleStep(this)">
+      <div class="step-num">1</div>
+      <div class="step-content">
+        <h3>Thought generation — produce k candidates per node</h3>
+        <p>From the current state, prompt the model to generate multiple distinct next-thought candidates.</p>
+        <div class="step-detail"><span class="ca">THOUGHT GENERATOR PROMPT:</span>
+
+<span class="cs">"Given the current problem: 'What is the best way to learn ML?'
+
+Generate 3 distinct high-level learning strategies. For each,
+write 1–2 sentences describing the approach. Be specific and distinct.
+
+Format: Strategy 1: ... / Strategy 2: ... / Strategy 3: ..."</span>
+
+<span class="cg">MODEL OUTPUT:</span>
+<span class="ct">Strategy 1: Online structured courses</span>
+<span class="ct">  Follow a curated curriculum (Coursera, Fast.ai) with exercises.</span>
+<span class="ct">Strategy 2: Project-first learning</span>
+<span class="ct">  Build real ML projects immediately, learning concepts as needed.</span>
+<span class="ct">Strategy 3: Theory-first from textbooks</span>
+<span class="ct">  Master mathematical foundations before writing code.</span></div>
+      </div>
+    </div>
+
+    <div class="step-item" onclick="toggleStep(this)">
+      <div class="step-num">2</div>
+      <div class="step-content">
+        <h3>State evaluation — score each thought independently</h3>
+        <p>Each candidate thought is evaluated by the model (or another judge) and assigned a score. This is the key innovation over CoT.</p>
+        <div class="step-detail"><span class="ca">EVALUATOR PROMPT (applied to each node):</span>
+
+<span class="cs">"You are evaluating a learning strategy for ML.
+Strategy: 'Project-first learning — build real projects immediately.'
+
+Rate this strategy on a scale of 1–10 based on:
+- Practicality for a beginner
+- Likelihood of sustained motivation
+- Depth of knowledge gained
+
+Provide a score and brief reasoning."</span>
+
+<span class="cg">EVALUATOR OUTPUT:</span>
+<span class="ct">Score: 9/10</span>
+<span class="ct">Reasoning: Immediate application provides feedback loops,
+builds a portfolio, and forces learning by necessity.
+Main risk: may skip foundational gaps.</span>
+
+<span class="cam">// Each branch is scored INDEPENDENTLY.
+// Branch A has no knowledge of Branch B's score.
+// This is the defining structural constraint of a tree.</span></div>
+      </div>
+    </div>
+
+    <div class="step-item" onclick="toggleStep(this)">
+      <div class="step-num">3</div>
+      <div class="step-content">
+        <h3>Search / pruning — keep only top-k branches</h3>
+        <p>Branches below a score threshold are eliminated. The surviving branches expand to the next depth level.</p>
+        <div class="step-detail"><span class="ca">PRUNING STEP (beam search, k=2):</span>
+
+After evaluation at depth 1:
+  Online courses  → score 7.5  <span class="cg">✓ survives</span>
+  Project-first   → score 9.0  <span class="cg">✓ survives (BEST)</span>
+  Theory books    → score 5.0  <span class="cc">✗ pruned</span>
+
+<span class="cam">Surviving branches expand to depth 2:</span>
+  Online courses expands to → [MOOCs, Bootcamp]
+  Project-first  expands to → [Kaggle competitions, Side projects]
+
+After evaluation at depth 2:
+  MOOCs           → score 7  <span class="cg">✓</span>
+  Bootcamp        → score 4  <span class="cc">✗ pruned</span>
+  Kaggle          → score 8  <span class="cg">✓</span>
+  Side projects   → score 9  <span class="cg">✓ BEST</span>
+
+<span class="cg">Winner:</span> Root → Project-first → Side projects (depth 2, score 9)</div>
+      </div>
+    </div>
+
+    <div class="step-item" onclick="toggleStep(this)">
+      <div class="step-num">4</div>
+      <div class="step-content">
+        <h3>Backtracking — return to a higher node and try another branch</h3>
+        <p>If all children of a node are pruned, the search backtracks to the parent node and tries alternative directions.</p>
+        <div class="step-detail"><span class="ca">BACKTRACKING SCENARIO:</span>
+
+Suppose ALL children of "Project-first" scored below threshold:
+  Kaggle    → score 3  ✗
+  Side proj → score 2  ✗
+
+<span class="cam">→ The search backtracks to depth 1 and revisits depth-1 candidates:</span>
+  Next-best at depth 1 was "Online courses" (score 7.5)
+  <span class="ct">→ Expand Online courses → [MOOCs, Bootcamp, YouTube tutorials]</span>
+  <span class="ct">→ Evaluate and continue</span>
+
+<span class="cco">// This is impossible in Chain of Thought —
+// CoT has no mechanism to undo a reasoning step.
+// ToT's tree structure makes backtracking natural.</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 3: SEARCH STRATEGIES -->
+<div class="panel" id="tab-types">
+  <div class="section-label">Algorithms</div>
+  <h2>Search strategies</h2>
+  <p class="lead">ToT is a framework, not a single algorithm. The search strategy determines how the tree is explored.</p>
+
+  <div class="type-grid">
+    <div class="type-card sel" onclick="selType(this,'bfs')">
+      <div class="vt" style="color:var(--accent)">BFS</div>
+      <h3>Breadth-first search</h3>
+      <p>Explore all branches at the current depth before going deeper. Best when the solution is near the root.</p>
+    </div>
+    <div class="type-card" onclick="selType(this,'dfs')">
+      <div class="vt" style="color:var(--teal)">DFS</div>
+      <h3>Depth-first search</h3>
+      <p>Fully explore one branch before backtracking. Best for deep problems with long reasoning chains.</p>
+    </div>
+    <div class="type-card" onclick="selType(this,'beam')">
+      <div class="vt" style="color:var(--amber)">Beam search</div>
+      <h3>Top-k at each level</h3>
+      <p>Keep only the k highest-scoring branches at each depth. Balances exploration and efficiency.</p>
+    </div>
+    <div class="type-card" onclick="selType(this,'mcts')">
+      <div class="vt" style="color:var(--blue)">MCTS</div>
+      <h3>Monte Carlo tree search</h3>
+      <p>Simulate rollouts from each node to estimate long-term value. Powerful for game-like problems.</p>
+    </div>
+  </div>
+
+  <div class="type-detail show" id="td-bfs">
+    <h4>Breadth-first search (BFS)</h4>
+    <p>Evaluate all candidates at depth 1 before expanding any of them to depth 2. This guarantees finding the optimal solution at the shallowest possible depth, but requires holding all frontier nodes in memory simultaneously — expensive for wide trees.</p>
+    <div class="code-block"><span class="ck">def</span> <span class="cv">tot_bfs</span>(problem, model, depth=<span class="cs">2</span>, breadth=<span class="cs">3</span>):
+    frontier = [problem]  <span class="cco2"># start with root</span>
+    <span class="ck">for</span> d <span class="ck">in</span> range(depth):
+        candidates = []
+        <span class="ck">for</span> node <span class="ck">in</span> frontier:
+            <span class="cco2"># generate k continuations from each node</span>
+            thoughts = model.generate_thoughts(node, k=breadth)
+            candidates.extend(thoughts)
+        <span class="cco2"># evaluate ALL candidates at this depth</span>
+        scores = [model.evaluate(t) <span class="ck">for</span> t <span class="ck">in</span> candidates]
+        <span class="cco2"># keep top-breadth for next depth</span>
+        ranked = sorted(zip(scores, candidates), reverse=<span class="ck">True</span>)
+        frontier = [t <span class="ck">for</span> _, t <span class="ck">in</span> ranked[:breadth]]
+    <span class="ck">return</span> frontier[<span class="cs">0</span>]  <span class="cco2"># best node</span></div>
+  </div>
+
+  <div class="type-detail" id="td-dfs">
+    <h4>Depth-first search with pruning</h4>
+    <p>Fully commit to one branch, going as deep as allowed, then backtrack if the branch fails. Memory-efficient (only one path at a time) but can waste compute on bad branches before discovering they're terminal.</p>
+    <div class="code-block"><span class="ck">def</span> <span class="cv">tot_dfs</span>(node, model, depth, threshold=<span class="cs">0.5</span>):
+    <span class="ck">if</span> depth == <span class="cs">0</span>:
+        <span class="ck">return</span> node.value
+    thoughts = model.generate_thoughts(node, k=<span class="cs">3</span>)
+    <span class="ck">for</span> thought <span class="ck">in</span> thoughts:
+        score = model.evaluate(thought)
+        <span class="ck">if</span> score < threshold:
+            <span class="ck">continue</span>  <span class="cco2"># prune this branch</span>
+        result = tot_dfs(thought, model, depth - <span class="cs">1</span>, threshold)
+        <span class="ck">if</span> result <span class="ck">is not None</span>:
+            <span class="ck">return</span> result  <span class="cco2"># found valid path</span>
+    <span class="ck">return None</span>  <span class="cco2"># all branches pruned — backtrack</span></div>
+  </div>
+
+  <div class="type-detail" id="td-beam">
+    <h4>Beam search (most common)</h4>
+    <p>At each depth, generate b × k candidates (b branches × k new thoughts per branch), evaluate all of them, and keep only the top-b highest-scoring nodes for the next level. This is the strategy used in the original ToT paper (Yao et al., 2023) and offers the best compute-quality tradeoff for most tasks.</p>
+    <div class="code-block"><span class="ck">def</span> <span class="cv">tot_beam</span>(problem, model, depth=<span class="cs">3</span>, beam_width=<span class="cs">3</span>):
+    beam = [(0.0, problem)]  <span class="cco2"># (score, state)</span>
+    <span class="ck">for</span> _ <span class="ck">in</span> range(depth):
+        all_candidates = []
+        <span class="ck">for</span> score, state <span class="ck">in</span> beam:
+            thoughts = model.generate_thoughts(state, k=beam_width)
+            <span class="ck">for</span> t <span class="ck">in</span> thoughts:
+                s = model.evaluate(t)
+                all_candidates.append((s, t))
+        <span class="cco2"># prune to top beam_width</span>
+        beam = sorted(all_candidates, reverse=<span class="ck">True</span>)[:beam_width]
+    <span class="ck">return</span> beam[<span class="cs">0</span>][<span class="cs">1</span>]  <span class="cco2"># top-scoring final node</span></div>
+  </div>
+
+  <div class="type-detail" id="td-mcts">
+    <h4>Monte Carlo Tree Search (MCTS)</h4>
+    <p>Each iteration: (1) select a promising unexplored node using UCB score, (2) expand it, (3) simulate a random rollout to get a terminal value, (4) backpropagate the value up the tree. Naturally balances exploration vs exploitation. Used in more advanced ToT systems like RAP (Reasoning via Planning).</p>
+    <div class="code-block"><span class="cco2"># UCB selection — balance exploration vs exploitation</span>
+<span class="ck">def</span> <span class="cv">ucb</span>(node):
+    <span class="ck">if</span> node.visits == <span class="cs">0</span>: <span class="ck">return</span> float(<span class="cs">'inf'</span>)
+    <span class="ck">return</span> (node.total_value / node.visits +
+            C * sqrt(log(node.parent.visits) / node.visits))
+
+<span class="ck">def</span> <span class="cv">mcts_tot</span>(root, model, n_iters=<span class="cs">50</span>):
+    <span class="ck">for</span> _ <span class="ck">in</span> range(n_iters):
+        node = select(root)          <span class="cco2"># highest UCB</span>
+        child = expand(node, model)  <span class="cco2"># generate new thought</span>
+        value = rollout(child, model)<span class="cco2"># simulate to end</span>
+        backpropagate(child, value)  <span class="cco2"># update all ancestors</span>
+    <span class="ck">return</span> best_child(root)</div>
+  </div>
+</div>
+
+<!-- TAB 4: COMPARE -->
+<div class="panel" id="tab-compare">
+  <div class="section-label">Landscape</div>
+  <h2>How ToT fits in</h2>
+  <p class="lead">ToT is CoT with exploration. It pays more compute to avoid getting stuck in a single wrong path.</p>
+
+  <table class="tbl">
+    <thead>
+      <tr><th>Method</th><th>Reasoning structure</th><th>Backtracks?</th><th>Cross-branch info?</th><th>Relative cost</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Chain of Thought</td><td>Single linear chain</td><td class="bad">No</td><td class="bad">N/A</td><td class="good">1× (baseline)</td></tr>
+      <tr><td style="color:var(--accent)">Tree of Thoughts</td><td>Tree: parallel branches, prune</td><td class="good">Yes</td><td class="bad">No</td><td class="mid">3–10×</td></tr>
+      <tr><td>Graph of Thought</td><td>Graph: branches + merge edges</td><td class="good">Yes (cross-link)</td><td class="good">Yes</td><td class="bad">5–20×</td></tr>
+      <tr><td>Self-consistency</td><td>k independent chains, vote</td><td class="bad">No</td><td class="bad">No</td><td class="mid">k×</td></tr>
+      <tr><td>RAP / MCTS-ToT</td><td>MCTS over thought states</td><td class="good">Yes</td><td class="mid">Via backprop</td><td class="bad">10–50×</td></tr>
+    </tbody>
+  </table>
+
+  <hr class="div">
+  <div class="section-label">Tradeoffs</div>
+  <h2>Strengths &amp; limitations</h2>
+  <div class="adv-grid">
+    <div class="adv-card" style="border-color:rgba(167,139,250,0.2)">
+      <div class="card-title" style="color:var(--accent)">Strengths</div>
+      <p><span class="pill pill-p">Backtracking</span> Can recover from wrong intermediate steps.</p>
+      <p><span class="pill pill-p">Exploration</span> Finds better solutions by trying more paths.</p>
+      <p><span class="pill pill-p">Transparency</span> The search tree is fully inspectable.</p>
+      <p><span class="pill pill-p">Modular</span> Any search algorithm (BFS/DFS/beam/MCTS) plugs in.</p>
+    </div>
+    <div class="adv-card" style="border-color:rgba(248,113,113,0.2)">
+      <div class="card-title" style="color:var(--coral)">Limitations</div>
+      <p><span class="pill pill-c">Cost</span> Requires many LLM calls per answer (3–20×).</p>
+      <p><span class="pill pill-c">Isolation</span> Branches cannot share insights with each other.</p>
+      <p><span class="pill pill-c">Evaluator</span> Quality is bounded by the scoring heuristic.</p>
+      <p><span class="pill pill-c">Depth</span> Trees grow exponentially; deep search is very expensive.</p>
+    </div>
+  </div>
+</div>
+
+</main>
+<div class="footer">
+  <p>tree_of_thoughts_explainer.html</p>
+  <p>Interactive visual · standalone HTML · no dependencies</p>
+</div>
+
+<script>
+function showTab(id){
+  ['concept','steps','types','compare'].forEach((t,i)=>{
+    document.querySelectorAll('.nav-btn')[i].classList.toggle('active',t===id);
+    document.getElementById('tab-'+t).classList.toggle('active',t===id);
+  });
+}
+function toggleStep(el){
+  const was=el.classList.contains('active');
+  document.querySelectorAll('.step-item').forEach(s=>s.classList.remove('active'));
+  if(!was)el.classList.add('active');
+}
+function selType(el,id){
+  document.querySelectorAll('.type-card').forEach(c=>c.classList.remove('sel'));
+  document.querySelectorAll('.type-detail').forEach(d=>d.classList.remove('show'));
+  el.classList.add('sel');
+  document.getElementById('td-'+id).classList.add('show');
+}
+</script>
+</body>
+</html>

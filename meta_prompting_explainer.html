@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meta Prompting — Interactive Explainer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:wght@300;400;500&family=DM+Serif+Display:ital@0;1&display=swap');
+
+  :root {
+    --bg: #0d0d0f;
+    --bg2: #141416;
+    --bg3: #1c1c1f;
+    --bg4: #242428;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.14);
+    --text: #e8e6de;
+    --text2: #9a9890;
+    --text3: #5c5a55;
+    --accent: #7dd3b0;
+    --accent2: #4fb896;
+    --accent-dim: rgba(125,211,176,0.12);
+    --accent-dim2: rgba(125,211,176,0.06);
+    --purple: #a78bfa;
+    --purple-dim: rgba(167,139,250,0.12);
+    --amber: #fbbf24;
+    --amber-dim: rgba(251,191,36,0.1);
+    --coral: #f87171;
+    --coral-dim: rgba(248,113,113,0.1);
+    --blue: #60a5fa;
+    --blue-dim: rgba(96,165,250,0.1);
+    --r: 8px;
+    --r2: 12px;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+    --serif: 'DM Serif Display', serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.65;
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  .hero {
+    padding: 3rem 2.5rem 2rem;
+    border-bottom: 1px solid var(--border);
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  .hero-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 0.75rem;
+  }
+  .hero h1 {
+    font-family: var(--serif);
+    font-size: clamp(2rem, 5vw, 3rem);
+    font-weight: 400;
+    line-height: 1.15;
+    color: var(--text);
+    margin-bottom: 1rem;
+  }
+  .hero h1 em { font-style: italic; color: var(--accent); }
+  .hero p {
+    font-size: 15px;
+    color: var(--text2);
+    max-width: 560px;
+    line-height: 1.7;
+  }
+
+  /* ── Tabs ── */
+  .nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(13,13,15,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2.5rem;
+    max-width: 900px;
+    margin: 0 auto;
+    display: flex;
+    gap: 0;
+  }
+  .nav-btn {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    padding: 0.9rem 1.25rem;
+    border: none;
+    background: none;
+    color: var(--text3);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .nav-btn:hover { color: var(--text2); }
+  .nav-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* ── Main ── */
+  main { max-width: 900px; margin: 0 auto; }
+  .panel { display: none; padding: 2.5rem; }
+  .panel.active { display: block; }
+
+  /* ── Section headings ── */
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    color: var(--text3);
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+  h2 {
+    font-family: var(--serif);
+    font-size: 1.6rem;
+    font-weight: 400;
+    color: var(--text);
+    margin-bottom: 0.75rem;
+  }
+  .lead {
+    font-size: 14px;
+    color: var(--text2);
+    line-height: 1.7;
+    margin-bottom: 2rem;
+    max-width: 600px;
+  }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--r2);
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1rem;
+  }
+  .card-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+  .card p { font-size: 13px; color: var(--text2); line-height: 1.6; }
+
+  /* ── Concept diagram (tab 1) ── */
+  .concept-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin: 1.5rem 0;
+  }
+  @media(max-width: 600px){ .concept-grid { grid-template-columns: 1fr; } }
+  .concept-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--r2);
+    padding: 1.25rem;
+  }
+  .concept-card .icon-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 0.75rem;
+  }
+  .icon-box {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .concept-card h3 {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+  .concept-card p { font-size: 13px; color: var(--text2); line-height: 1.6; }
+
+  /* ── Flow diagram ── */
+  .flow-wrap {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--r2);
+    padding: 1.5rem;
+    margin: 1.5rem 0;
+    overflow-x: auto;
+  }
+  .flow-diagram {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    min-width: 600px;
+  }
+  .flow-node {
+    flex: 1;
+    border-radius: var(--r);
+    padding: 0.8rem 1rem;
+    text-align: center;
+    font-size: 12px;
+    position: relative;
+  }
+  .flow-node .fn-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .flow-node .fn-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.3;
+  }
+  .flow-arrow {
+    font-size: 18px;
+    color: var(--text3);
+    flex-shrink: 0;
+    padding: 0 6px;
+  }
+  .node-purple { background: var(--purple-dim); border: 1px solid rgba(167,139,250,0.25); }
+  .node-purple .fn-label { color: var(--purple); }
+  .node-teal { background: var(--accent-dim); border: 1px solid rgba(125,211,176,0.25); }
+  .node-teal .fn-label { color: var(--accent); }
+  .node-amber { background: var(--amber-dim); border: 1px solid rgba(251,191,36,0.25); }
+  .node-amber .fn-label { color: var(--amber); }
+  .node-blue { background: var(--blue-dim); border: 1px solid rgba(96,165,250,0.25); }
+  .node-blue .fn-label { color: var(--blue); }
+  .node-coral { background: var(--coral-dim); border: 1px solid rgba(248,113,113,0.25); }
+  .node-coral .fn-label { color: var(--coral); }
+
+  /* ── Versus comparison ── */
+  .versus { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1.5rem 0; }
+  @media(max-width: 560px){ .versus { grid-template-columns: 1fr; } }
+  .versus-col { border-radius: var(--r2); overflow: hidden; border: 1px solid var(--border); }
+  .versus-head {
+    padding: 0.65rem 1rem;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .versus-dot { width: 7px; height: 7px; border-radius: 50%; }
+  .versus-body { padding: 1rem; background: var(--bg2); }
+  .versus-body pre {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text2);
+    white-space: pre-wrap;
+    line-height: 1.6;
+  }
+  .versus-body pre .hl { color: var(--accent); }
+  .versus-body pre .hl2 { color: var(--amber); }
+  .versus-body pre .hl3 { color: var(--purple); }
+
+  /* ── Steps (tab 2) ── */
+  .step-timeline { position: relative; margin: 1.5rem 0; }
+  .step-timeline::before {
+    content: '';
+    position: absolute;
+    left: 19px; top: 0; bottom: 0;
+    width: 1px;
+    background: var(--border2);
+  }
+  .step-item {
+    display: flex;
+    gap: 1.25rem;
+    margin-bottom: 1.5rem;
+    cursor: pointer;
+    position: relative;
+  }
+  .step-num {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    border: 1px solid var(--border2);
+    background: var(--bg2);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text3);
+    flex-shrink: 0;
+    transition: all 0.25s;
+    z-index: 1;
+  }
+  .step-item.active .step-num {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .step-content { padding-top: 6px; flex: 1; }
+  .step-content h3 {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 4px;
+    line-height: 1.3;
+  }
+  .step-content p { font-size: 13px; color: var(--text2); line-height: 1.6; }
+  .step-detail {
+    display: none;
+    margin-top: 0.75rem;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 1rem;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.6;
+    white-space: pre-wrap;
+  }
+  .step-detail .c-green { color: var(--accent); }
+  .step-detail .c-amber { color: var(--amber); }
+  .step-detail .c-purple { color: var(--purple); }
+  .step-detail .c-coral { color: var(--coral); }
+  .step-detail .c-blue { color: var(--blue); }
+  .step-item.active .step-detail { display: block; }
+
+  /* ── Variants (tab 3) ── */
+  .variant-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+  .variant-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--r2);
+    padding: 1.25rem;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .variant-card:hover { border-color: var(--border2); background: var(--bg3); }
+  .variant-card.selected { border-color: var(--accent); background: var(--accent-dim2); }
+  .variant-card .v-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+  .variant-card h3 { font-size: 14px; font-weight: 500; margin-bottom: 0.4rem; color: var(--text); }
+  .variant-card p { font-size: 12px; color: var(--text2); line-height: 1.55; }
+  .variant-detail {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--r2);
+    padding: 1.5rem;
+    margin-top: 1rem;
+    display: none;
+  }
+  .variant-detail.show { display: block; }
+  .variant-detail h4 { font-size: 13px; font-weight: 500; margin-bottom: 0.5rem; color: var(--text); }
+  .variant-detail p { font-size: 13px; color: var(--text2); line-height: 1.65; margin-bottom: 1rem; }
+  .code-block {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 1rem 1.25rem;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text2);
+    white-space: pre-wrap;
+    line-height: 1.6;
+  }
+  .code-block .ck { color: var(--purple); }
+  .code-block .cv { color: var(--accent); }
+  .code-block .cs { color: var(--amber); }
+  .code-block .cc { color: var(--text3); font-style: italic; }
+
+  /* ── Comparison table (tab 4) ── */
+  .compare-table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; font-size: 13px; }
+  .compare-table th {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text3);
+    padding: 0.6rem 1rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border2);
+    background: var(--bg2);
+  }
+  .compare-table td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--text2);
+    vertical-align: top;
+  }
+  .compare-table tr:last-child td { border-bottom: none; }
+  .compare-table td:first-child { color: var(--text); font-weight: 500; white-space: nowrap; }
+  .compare-table .good { color: var(--accent); font-size: 11px; }
+  .compare-table .bad { color: var(--coral); font-size: 11px; }
+  .compare-table .mid { color: var(--amber); font-size: 11px; }
+
+  /* ── Legend pills ── */
+  .pill {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    letter-spacing: 0.05em;
+    margin-right: 4px;
+  }
+  .pill-teal { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(125,211,176,0.2); }
+  .pill-purple { background: var(--purple-dim); color: var(--purple); border: 1px solid rgba(167,139,250,0.2); }
+  .pill-amber { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(251,191,36,0.2); }
+  .pill-coral { background: var(--coral-dim); color: var(--coral); border: 1px solid rgba(248,113,113,0.2); }
+  .pill-blue { background: var(--blue-dim); color: var(--blue); border: 1px solid rgba(96,165,250,0.2); }
+
+  /* ── Divider ── */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+
+  /* ── Animations ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .panel.active { animation: fadeUp 0.3s ease; }
+
+  /* ── Footer ── */
+  .footer {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 1.5rem 2.5rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .footer p { font-family: var(--mono); font-size: 11px; color: var(--text3); }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="hero-tag">Prompt engineering technique</div>
+  <h1>Meta <em>prompting</em></h1>
+  <p>Using a language model to generate, evaluate, and refine the prompts that are then fed into another (or the same) language model — turning prompt design into an optimisation problem.</p>
+</div>
+
+<div class="nav">
+  <button class="nav-btn active" onclick="showTab('concept')">Concept</button>
+  <button class="nav-btn" onclick="showTab('steps')">How it works</button>
+  <button class="nav-btn" onclick="showTab('variants')">Variants</button>
+  <button class="nav-btn" onclick="showTab('compare')">vs other methods</button>
+</div>
+
+<main>
+
+<!-- ══════════════════ TAB 1: CONCEPT ══════════════════ -->
+<div class="panel active" id="tab-concept">
+
+  <div class="section-label">The core idea</div>
+  <h2>A model that prompts itself</h2>
+  <p class="lead">In standard prompting, a human writes instructions that guide a model. In meta prompting, a <em>meta-LLM</em> writes or refines those instructions — making prompt design automatic, scalable, and optimisable by gradient-free search.</p>
+
+  <!-- Four quadrant cards -->
+  <div class="concept-grid">
+    <div class="concept-card">
+      <div class="icon-row">
+        <div class="icon-box" style="background:var(--purple-dim)">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1.5" fill="#a78bfa"/><rect x="9" y="2" width="5" height="5" rx="1.5" fill="#a78bfa" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1.5" fill="#a78bfa" opacity=".5"/><rect x="9" y="9" width="5" height="5" rx="1.5" fill="#a78bfa"/></svg>
+        </div>
+        <h3 style="color:var(--purple)">Meta-LLM</h3>
+      </div>
+      <p>The <em>outer</em> model. Its job is to produce or improve prompts, not to solve the task directly. It reasons about what instructions will elicit the best response from the target model.</p>
+    </div>
+    <div class="concept-card">
+      <div class="icon-row">
+        <div class="icon-box" style="background:var(--accent-dim)">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5" stroke="#7dd3b0" stroke-width="1.5"/><path d="M8 5v3l2 2" stroke="#7dd3b0" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+        <h3 style="color:var(--accent)">Target LLM</h3>
+      </div>
+      <p>The <em>inner</em> model. It receives the meta-generated prompt and produces task output — sentiment labels, summaries, code, etc. Its weights are frozen during prompt optimisation.</p>
+    </div>
+    <div class="concept-card">
+      <div class="icon-row">
+        <div class="icon-box" style="background:var(--amber-dim)">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 13L8 3l5 10H3z" stroke="#fbbf24" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 10v1.5" stroke="#fbbf24" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+        <h3 style="color:var(--amber)">Feedback signal</h3>
+      </div>
+      <p>The metric or evaluator that scores the target model's output — accuracy, BLEU, preference rating, or another LLM acting as a judge. This signal tells the meta-LLM what to improve.</p>
+    </div>
+    <div class="concept-card">
+      <div class="icon-row">
+        <div class="icon-box" style="background:var(--blue-dim)">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="#60a5fa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <h3 style="color:var(--blue)">Prompt candidates</h3>
+      </div>
+      <p>The meta-LLM generates multiple prompt variations, evaluates them, keeps the best, and iterates — a beam search through prompt space without touching model weights.</p>
+    </div>
+  </div>
+
+  <!-- Flow diagram -->
+  <div class="flow-wrap">
+    <div style="font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);margin-bottom:1rem">The meta prompting loop</div>
+    <div class="flow-diagram">
+      <div class="flow-node node-blue">
+        <div class="fn-label">Input</div>
+        <div class="fn-title">Task + training examples</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node node-purple">
+        <div class="fn-label">Meta-LLM</div>
+        <div class="fn-title">Generate prompt candidates</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node node-teal">
+        <div class="fn-label">Target LLM</div>
+        <div class="fn-title">Run each candidate prompt</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node node-amber">
+        <div class="fn-label">Evaluate</div>
+        <div class="fn-title">Score outputs vs. labels</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node node-coral">
+        <div class="fn-label">Refine</div>
+        <div class="fn-title">Best prompt + feedback back to meta-LLM</div>
+      </div>
+    </div>
+    <div style="font-family:var(--mono);font-size:10px;color:var(--text3);margin-top:0.75rem">↩ Loop repeats until convergence or budget exhausted</div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- Manual vs Meta comparison -->
+  <div class="section-label">Side-by-side</div>
+  <h2>Manual vs meta</h2>
+  <div class="versus">
+    <div class="versus-col">
+      <div class="versus-head" style="background:var(--bg3)">
+        <div class="versus-dot" style="background:var(--coral)"></div>
+        <span style="font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3)">Manual prompt</span>
+      </div>
+      <div class="versus-body">
+        <pre>"Classify the sentiment of the following review as positive or negative. Review: {review}"
+
+<span style="color:var(--text3);font-style:italic">// Written by a human
+// May miss edge cases
+// Hard to iterate systematically
+// Fixed until manually changed</span></pre>
+      </div>
+    </div>
+    <div class="versus-col">
+      <div class="versus-head" style="background:var(--bg3)">
+        <div class="versus-dot" style="background:var(--accent)"></div>
+        <span style="font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3)">Meta-generated prompt</span>
+      </div>
+      <div class="versus-body">
+        <pre><span class="hl">"You are a sentiment analyst. Read the review carefully and consider linguistic cues including negation, hedging, and intensifiers. Output exactly one word: 'positive' or 'negative'.
+
+Review: {review}
+
+Sentiment:"</span>
+
+<span style="color:var(--text3);font-style:italic">// Generated & scored over 50 candidates
+// 94% vs 81% accuracy on held-out set
+// Converged in 4 iterations</span></pre>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════ TAB 2: HOW IT WORKS ══════════════════ -->
+<div class="panel" id="tab-steps">
+  <div class="section-label">Step-by-step</div>
+  <h2>The optimisation loop</h2>
+  <p class="lead">Click each step to see the prompt text that flows through the system.</p>
+
+  <div class="step-timeline">
+
+    <div class="step-item active" onclick="toggleStep(this)">
+      <div class="step-num">1</div>
+      <div class="step-content">
+        <h3>Define the task + evaluation metric</h3>
+        <p>Provide a small set of labelled examples and choose a scoring function. This anchors what "better" means throughout the loop.</p>
+        <div class="step-detail"><span class="c-green">TASK:</span> Sentiment classification
+<span class="c-green">EXAMPLES:</span>
+  "Best film of the year" → positive
+  "Terrible acting, left after 20 mins" → negative
+  "Not quite what I expected" → negative
+
+<span class="c-amber">METRIC:</span> Accuracy on 20 held-out examples
+<span class="c-blue">BUDGET:</span> 5 meta-iterations, 4 candidates per iteration</div>
+      </div>
+    </div>
+
+    <div class="step-item" onclick="toggleStep(this)">
+      <div class="step-num">2</div>
+      <div class="step-content">
+        <h3>Meta-LLM generates initial prompt candidates</h3>
+        <p>The meta-model receives the task description and examples, then produces several distinct prompt templates to try.</p>
+        <div class="step-detail"><span class="c-purple">META-LLM INPUT:</span>
+"You are a prompt engineer. Generate 4 distinct prompt
+templates for a sentiment classifier. Each must include
+a {review} placeholder. Vary style, persona, and
+instruction specificity."
+
+<span class="c-purple">META-LLM OUTPUT — candidate A:</span>
+"Classify: {review} → sentiment:"
+
+<span class="c-purple">META-LLM OUTPUT — candidate B:</span>
+"You are an expert film critic. Determine if the
+following review is positive or negative.
+Review: {review}
+Answer with one word:"
+
+<span class="c-purple">META-LLM OUTPUT — candidate C:</span>
+"Consider the overall tone, specific word choices, and
+emotional indicators in this review: '{review}'. Is the
+sentiment positive or negative? Output only the label."
+
+<span class="c-purple">META-LLM OUTPUT — candidate D:</span>
+"Read carefully: {review}
+Respond with 'positive' or 'negative' only."</div>
+      </div>
+    </div>
+
+    <div class="step-item" onclick="toggleStep(this)">
+      <div class="step-num">3</div>
+      <div class="step-content">
+        <h3>Target LLM runs each candidate on the eval set</h3>
+        <p>Each prompt template is instantiated with the held-out examples and the target model produces outputs, which are scored against ground-truth labels.</p>
+        <div class="step-detail"><span class="c-green">EVALUATION RESULTS — iteration 1:</span>
+
+  Candidate A  →  accuracy: 0.68  (too terse, misses negation)
+  Candidate B  →  accuracy: 0.77  (persona helps but verbose)
+  Candidate C  →  accuracy: 0.84  (linguistic cues help)
+  Candidate D  →  accuracy: 0.73  (clean but lacks guidance)
+
+<span class="c-green">WINNER:</span> Candidate C  (score: 0.84)
+<span class="c-coral">FAILURES:</span>
+  "Not quite what I expected" → predicted positive (wrong)
+  "Almost perfect except for one scene" → predicted positive (wrong)
+  <span class="c-amber">→ negation + hedging words are the main failure mode</span></div>
+      </div>
+    </div>
+
+    <div class="step-item" onclick="toggleStep(this)">
+      <div class="step-num">4</div>
+      <div class="step-content">
+        <h3>Meta-LLM receives the best prompt + error analysis</h3>
+        <p>The meta-model is told which prompt scored best, which examples it got wrong, and why — then asked to produce improved candidates.</p>
+        <div class="step-detail"><span class="c-purple">META-LLM REFINEMENT INPUT:</span>
+"Your best prompt so far scored 0.84 accuracy:
+---
+'Consider the overall tone, specific word choices, and
+emotional indicators in this review: {review}. Is the
+sentiment positive or negative? Output only the label.'
+---
+It failed on reviews containing hedging ('almost',
+'not quite', 'except') and negation ('not bad' being
+treated as negative). Generate 4 new candidates that
+explicitly address these failure modes."
+
+<span class="c-purple">META-LLM REFINED CANDIDATE (top scorer):</span>
+"You are a precise sentiment classifier. Pay special
+attention to negation ('not', 'never', 'hardly') and
+hedging language ('almost', 'except', 'not quite').
+These often flip the overall sentiment.
+
+Review: {review}
+
+Think step by step: what is the dominant emotional
+tone? Then output exactly one word: positive or negative."</div>
+      </div>
+    </div>
+
+    <div class="step-item" onclick="toggleStep(this)">
+      <div class="step-num">5</div>
+      <div class="step-content">
+        <h3>Iterate until convergence</h3>
+        <p>The loop runs for the allotted budget. The final prompt is the highest-scoring candidate across all iterations.</p>
+        <div class="step-detail"><span class="c-green">ITERATION PROGRESS:</span>
+
+  Iteration 1:  best score = 0.84
+  Iteration 2:  best score = 0.89  (+negation guidance added)
+  Iteration 3:  best score = 0.94  (+step-by-step reasoning)
+  Iteration 4:  best score = 0.94  (converged — no improvement)
+  Iteration 5:  best score = 0.94  (converged)
+
+<span class="c-green">FINAL PROMPT:</span> Iteration 3 winner
+<span class="c-green">ACCURACY GAIN:</span> 0.81 (manual) → 0.94 (meta-optimised)
+
+<span class="c-amber">COST:</span> 5 iters × 4 candidates × 20 examples = 400 target LLM calls
+       + 5 meta-LLM refinement calls</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════════════ TAB 3: VARIANTS ══════════════════ -->
+<div class="panel" id="tab-variants">
+  <div class="section-label">Taxonomy</div>
+  <h2>Four variants of meta prompting</h2>
+  <p class="lead">Meta prompting is a family of techniques. Select a variant to see its prompt structure.</p>
+
+  <div class="variant-grid">
+    <div class="variant-card selected" onclick="selectVariant(this, 'apo')">
+      <div class="v-tag" style="color:var(--purple)">APO / ProTeGi</div>
+      <h3>Automatic prompt optimisation</h3>
+      <p>Meta-LLM generates candidates, target LLM evaluates them, best prompt is retained and refined over multiple rounds.</p>
+    </div>
+    <div class="variant-card" onclick="selectVariant(this, 'opro')">
+      <div class="v-tag" style="color:var(--accent)">OPRO</div>
+      <h3>Optimisation by prompting</h3>
+      <p>The full optimisation history (prompts + scores) is fed to the meta-LLM as its context, letting it learn from trajectory.</p>
+    </div>
+    <div class="variant-card" onclick="selectVariant(this, 'self')">
+      <div class="v-tag" style="color:var(--amber)">Self-refinement</div>
+      <h3>Single-model loop</h3>
+      <p>One model generates output, critiques it, and then refines based on its own critique — no separate meta-model required.</p>
+    </div>
+    <div class="variant-card" onclick="selectVariant(this, 'dsp')">
+      <div class="v-tag" style="color:var(--blue)">DSPy</div>
+      <h3>Compiled prompting</h3>
+      <p>Prompts are treated as learnable parameters of a pipeline. A compiler optimises them end-to-end given a metric and training set.</p>
+    </div>
+  </div>
+
+  <div class="variant-detail show" id="vd-apo">
+    <h4>APO / ProTeGi — Automatic Prompt Optimiser</h4>
+    <p>The meta-LLM receives the task, current best prompt, failure examples, and is asked to generate improved candidates. Each candidate is evaluated on a held-out set. The best is passed back as the new "current best." This is analogous to gradient descent, but the gradient is replaced by natural language feedback.</p>
+    <div class="code-block"><span class="ck">SYSTEM:</span> <span class="cs">"You are a prompt engineer optimising a {task} classifier."</span>
+
+<span class="ck">USER:</span> <span class="cs">"""
+Current best prompt (score: {score}):
+---
+{current_prompt}
+---
+Failed on these examples:
+{failure_examples}
+
+Root cause: {error_analysis}
+
+Generate {k} improved prompt candidates that fix these failures.
+Return as a JSON array of strings.
+"""</span></div>
+  </div>
+
+  <div class="variant-detail" id="vd-opro">
+    <h4>OPRO — Optimisation By Prompting (DeepMind, 2023)</h4>
+    <p>Instead of just the current best prompt, OPRO feeds the <em>entire history</em> of (prompt, score) pairs to the meta-LLM. The meta-model can then spot trends — e.g. "shorter prompts consistently scored lower" — and use this trajectory to make smarter jumps in prompt space.</p>
+    <div class="code-block"><span class="ck">USER:</span> <span class="cs">"""
+Below is a history of prompt attempts and their scores.
+Find patterns and generate a better prompt.
+
+Optimisation history:
+  score=0.68: "Classify: {review} →"
+  score=0.77: "You are an expert. Is this positive or negative? {review}"
+  score=0.84: "Consider tone, word choice, and emotional cues in: {review}"
+  score=0.89: "... pay attention to negation and hedging. {review}"
+
+<span class="cc">// Observation: adding explicit linguistic guidance improves score</span>
+<span class="cc">// Observation: longer, more specific prompts outperform terse ones</span>
+
+Generate a new prompt that continues this trend.
+"""</span></div>
+  </div>
+
+  <div class="variant-detail" id="vd-self">
+    <h4>Self-refinement — single-model loop</h4>
+    <p>A single model plays both roles: it generates an initial output, then critiques its own response, then produces a refined version. This is cheaper (one model, no separate meta-LLM) but limited by the model's ability to identify its own blind spots.</p>
+    <div class="code-block"><span class="cc"># Turn 1 — Generate</span>
+<span class="ck">USER:</span> <span class="cs">"Summarise this article in 3 bullet points: {article}"</span>
+<span class="ck">ASSISTANT:</span> <span class="cv">"• LLMs are improving rapidly ..."</span>
+
+<span class="cc"># Turn 2 — Critique</span>
+<span class="ck">USER:</span> <span class="cs">"Review your summary above. What is missing or inaccurate? Be specific."</span>
+<span class="ck">ASSISTANT:</span> <span class="cv">"The second bullet oversimplifies the safety discussion and omits the key finding about hallucination rates dropping 40%."</span>
+
+<span class="cc"># Turn 3 — Refine</span>
+<span class="ck">USER:</span> <span class="cs">"Rewrite the summary addressing these issues."</span>
+<span class="ck">ASSISTANT:</span> <span class="cv">"• LLMs are improving rapidly ..."  <span class="cc">// improved version</span></span></div>
+  </div>
+
+  <div class="variant-detail" id="vd-dsp">
+    <h4>DSPy — Declarative Self-improving Python</h4>
+    <p>DSPy (Stanford, 2023) frames prompts as learnable parameters of a pipeline. You write your pipeline in Python using signatures (input/output declarations), and the DSPy compiler automatically optimises the prompt text using a training set and metric — similar to how a deep learning framework optimises weights.</p>
+    <div class="code-block"><span class="cc"># Define the task with a typed signature</span>
+<span class="ck">class</span> <span class="cv">SentimentClassifier</span>(dspy.Signature):
+    <span class="cs">"""Classify review sentiment as positive or negative."""</span>
+    review = dspy.InputField()
+    sentiment = dspy.OutputField(desc=<span class="cs">"positive or negative"</span>)
+
+<span class="cc"># Build a chain-of-thought module</span>
+<span class="cv">classifier</span> = dspy.ChainOfThought(SentimentClassifier)
+
+<span class="cc"># Compile: DSPy generates + evaluates prompts automatically</span>
+<span class="cv">compiled</span> = dspy.MIPROv2(metric=accuracy).compile(
+    classifier,
+    trainset=train_examples,
+    num_candidates=<span class="cv">20</span>
+)
+<span class="cc"># compiled.predict(review="...") now uses the optimised prompt</span></div>
+  </div>
+
+</div>
+
+<!-- ══════════════════ TAB 4: COMPARE ══════════════════ -->
+<div class="panel" id="tab-compare">
+  <div class="section-label">Prompt engineering landscape</div>
+  <h2>How meta prompting compares</h2>
+  <p class="lead">Meta prompting occupies a specific niche — more powerful than manual prompting, cheaper than fine-tuning, but with its own tradeoffs.</p>
+
+  <table class="compare-table">
+    <thead>
+      <tr>
+        <th>Method</th>
+        <th>How the prompt is determined</th>
+        <th>Weights updated?</th>
+        <th>Scalability</th>
+        <th>Best for</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Zero-shot prompting</td>
+        <td>Human writes instructions once</td>
+        <td class="good">No</td>
+        <td class="mid">Low — human bottleneck</td>
+        <td>Quick tasks, familiar domains</td>
+      </tr>
+      <tr>
+        <td>Few-shot prompting</td>
+        <td>Human selects examples to include</td>
+        <td class="good">No</td>
+        <td class="mid">Low — human bottleneck</td>
+        <td>Tasks with clear exemplars</td>
+      </tr>
+      <tr>
+        <td>Chain-of-thought</td>
+        <td>Human designs reasoning steps</td>
+        <td class="good">No</td>
+        <td class="mid">Medium — structured but static</td>
+        <td>Multi-step reasoning tasks</td>
+      </tr>
+      <tr>
+        <td><strong style="color:var(--accent)">Meta prompting</strong></td>
+        <td>LLM generates &amp; optimises prompts</td>
+        <td class="good">No</td>
+        <td class="good">High — automated iteration</td>
+        <td>Any task with a scoreable metric</td>
+      </tr>
+      <tr>
+        <td>Soft prompting</td>
+        <td>Gradient descent on continuous vectors</td>
+        <td class="mid">Partially (prompt vectors only)</td>
+        <td class="good">High — no human loop</td>
+        <td>Tasks with differentiable loss</td>
+      </tr>
+      <tr>
+        <td>Fine-tuning</td>
+        <td>Gradient descent on all weights</td>
+        <td class="bad">Yes — expensive</td>
+        <td class="bad">Low — requires GPU + data</td>
+        <td>Domain adaptation, style</td>
+      </tr>
+      <tr>
+        <td>RLHF</td>
+        <td>Human preferences + RL training</td>
+        <td class="bad">Yes — very expensive</td>
+        <td class="bad">Very low — human raters</td>
+        <td>Alignment, instruction following</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <hr class="divider">
+
+  <div class="section-label">When to use it</div>
+  <h2>Strengths &amp; limitations</h2>
+
+  <div class="concept-grid">
+    <div class="concept-card" style="border-color:rgba(125,211,176,0.2)">
+      <div class="card-title" style="color:var(--accent)">Strengths</div>
+      <p style="margin-bottom:0.6rem">
+        <span class="pill pill-teal">No weight updates</span> Works with any black-box API — no access to gradients required.
+      </p>
+      <p style="margin-bottom:0.6rem">
+        <span class="pill pill-teal">Interpretable</span> The output is a human-readable prompt you can inspect and deploy.
+      </p>
+      <p style="margin-bottom:0.6rem">
+        <span class="pill pill-teal">Task-agnostic</span> Works across classification, generation, reasoning, code tasks.
+      </p>
+      <p>
+        <span class="pill pill-teal">Composable</span> Can be combined with CoT, RAG, or tool use inside the optimised prompt.
+      </p>
+    </div>
+    <div class="concept-card" style="border-color:rgba(248,113,113,0.2)">
+      <div class="card-title" style="color:var(--coral)">Limitations</div>
+      <p style="margin-bottom:0.6rem">
+        <span class="pill pill-coral">Inference cost</span> Each iteration requires many target LLM calls — expensive at scale.
+      </p>
+      <p style="margin-bottom:0.6rem">
+        <span class="pill pill-coral">Metric dependency</span> Quality is bounded by how well the scoring metric captures real task quality.
+      </p>
+      <p style="margin-bottom:0.6rem">
+        <span class="pill pill-coral">Local optima</span> Natural language search has no convexity guarantee — may plateau early.
+      </p>
+      <p>
+        <span class="pill pill-coral">Meta-model quality</span> A weak meta-LLM generates poor candidates regardless of the feedback signal.
+      </p>
+    </div>
+  </div>
+
+</div>
+
+</main>
+
+<div class="footer">
+  <p>meta_prompting_explainer.html</p>
+  <p>Interactive visual · standalone HTML · no dependencies</p>
+</div>
+
+<script>
+function showTab(id) {
+  document.querySelectorAll('.nav-btn').forEach((b,i) => {
+    b.classList.toggle('active', ['concept','steps','variants','compare'][i] === id);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+}
+
+function toggleStep(el) {
+  const wasActive = el.classList.contains('active');
+  document.querySelectorAll('.step-item').forEach(s => s.classList.remove('active'));
+  if (!wasActive) el.classList.add('active');
+}
+
+function selectVariant(el, id) {
+  document.querySelectorAll('.variant-card').forEach(c => c.classList.remove('selected'));
+  document.querySelectorAll('.variant-detail').forEach(d => { d.classList.remove('show'); });
+  el.classList.add('selected');
+  const detail = document.getElementById('vd-'+id);
+  if (detail) detail.classList.add('show');
+}
+</script>
+</body>
+</html>
